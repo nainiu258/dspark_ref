@@ -1,0 +1,7 @@
+{
+  "engine_step": 18,
+  "num_reqs": 256,
+  "total_scheduled_tokens": 2048,
+  "max_tokens_per_req": 8,
+  "num_reqs_with_spec_tokens": 256
+}

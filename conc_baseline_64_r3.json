@@ -1,0 +1,162 @@
+{
+  "mode": "baseline",
+  "num_reqs": 64,
+  "max_seqs": 64,
+  "max_tokens": 200,
+  "kv_cache_dtype": "fp8",
+  "warmup": {
+    "seconds": 3.102010726928711,
+    "requests": 64,
+    "generated_tokens": 12800,
+    "tokens_per_s": 4126.355814595532,
+    "steps": 3415,
+    "accepted": 9519,
+    "drafted": 23905,
+    "verified": 23905,
+    "mean_acceptance_length": 3.7874084919472915,
+    "draft_acceptance_rate": 0.39820121313532736,
+    "verified_fraction": 1.0,
+    "trimmed_req_steps": 0
+  },
+  "runs": [
+    {
+      "seconds": 1.5554182529449463,
+      "requests": 64,
+      "generated_tokens": 12800,
+      "tokens_per_s": 8229.297795474085,
+      "steps": 3461,
+      "accepted": 9442,
+      "drafted": 24227,
+      "verified": 24227,
+      "mean_acceptance_length": 3.7281132620629878,
+      "draft_acceptance_rate": 0.38973046600899824,
+      "verified_fraction": 1.0,
+      "trimmed_req_steps": 0
+    },
+    {
+      "seconds": 1.5557324886322021,
+      "requests": 64,
+      "generated_tokens": 12800,
+      "tokens_per_s": 8227.635595148971,
+      "steps": 3461,
+      "accepted": 9442,
+      "drafted": 24227,
+      "verified": 24227,
+      "mean_acceptance_length": 3.7281132620629878,
+      "draft_acceptance_rate": 0.38973046600899824,
+      "verified_fraction": 1.0,
+      "trimmed_req_steps": 0
+    },
+    {
+      "seconds": 1.5539591312408447,
+      "requests": 64,
+      "generated_tokens": 12800,
+      "tokens_per_s": 8237.024862924889,
+      "steps": 3461,
+      "accepted": 9442,
+      "drafted": 24227,
+      "verified": 24227,
+      "mean_acceptance_length": 3.7281132620629878,
+      "draft_acceptance_rate": 0.38973046600899824,
+      "verified_fraction": 1.0,
+      "trimmed_req_steps": 0
+    }
+  ],
+  "aggregate": {
+    "seconds": {
+      "mean": 1.5550366242726643,
+      "std": 0.000772627310761247,
+      "values": [
+        1.5554182529449463,
+        1.5557324886322021,
+        1.5539591312408447
+      ]
+    },
+    "tokens_per_s": {
+      "mean": 8231.319417849316,
+      "std": 4.0910312565410685,
+      "values": [
+        8229.297795474085,
+        8227.635595148971,
+        8237.024862924889
+      ]
+    },
+    "mean_acceptance_length": {
+      "mean": 3.728113262062988,
+      "std": 4.440892098500626e-16,
+      "values": [
+        3.7281132620629878,
+        3.7281132620629878,
+        3.7281132620629878
+      ]
+    },
+    "draft_acceptance_rate": {
+      "mean": 0.38973046600899824,
+      "std": 0.0,
+      "values": [
+        0.38973046600899824,
+        0.38973046600899824,
+        0.38973046600899824
+      ]
+    },
+    "verified_fraction": {
+      "mean": 1.0,
+      "std": 0.0,
+      "values": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "steps": {
+      "mean": 3461.0,
+      "std": 0.0,
+      "values": [
+        3461,
+        3461,
+        3461
+      ]
+    },
+    "accepted": {
+      "mean": 9442.0,
+      "std": 0.0,
+      "values": [
+        9442,
+        9442,
+        9442
+      ]
+    },
+    "drafted": {
+      "mean": 24227.0,
+      "std": 0.0,
+      "values": [
+        24227,
+        24227,
+        24227
+      ]
+    },
+    "verified": {
+      "mean": 24227.0,
+      "std": 0.0,
+      "values": [
+        24227,
+        24227,
+        24227
+      ]
+    }
+  },
+  "measured": {
+    "seconds": 1.5539591312408447,
+    "requests": 64,
+    "generated_tokens": 12800,
+    "tokens_per_s": 8237.024862924889,
+    "steps": 3461,
+    "accepted": 9442,
+    "drafted": 24227,
+    "verified": 24227,
+    "mean_acceptance_length": 3.7281132620629878,
+    "draft_acceptance_rate": 0.38973046600899824,
+    "verified_fraction": 1.0,
+    "trimmed_req_steps": 0
+  }
+}

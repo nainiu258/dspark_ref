@@ -1,0 +1,1656 @@
+{
+ "lr": 0.02,
+ "runs": [
+  {
+   "seconds": 5.916035890579224,
+   "tokens_per_s": 9093.927250453611,
+   "generated_tokens": 53800,
+   "steps": 15192,
+   "accepted": 38980,
+   "drafted": 106344,
+   "verified": 63022,
+   "mean_acceptance_length": 3.5658241179568195,
+   "draft_acceptance_rate": 0.3665463025652599,
+   "verified_fraction": 0.5926239374106673,
+   "trimmed_req_steps": 12117
+  },
+  {
+   "seconds": 5.933477878570557,
+   "tokens_per_s": 9067.194839354663,
+   "generated_tokens": 53800,
+   "steps": 15206,
+   "accepted": 38942,
+   "drafted": 106442,
+   "verified": 62912,
+   "mean_acceptance_length": 3.560962777850848,
+   "draft_acceptance_rate": 0.3658518254072641,
+   "verified_fraction": 0.5910448882959733,
+   "trimmed_req_steps": 12194
+  },
+  {
+   "seconds": 5.9398627281188965,
+   "tokens_per_s": 9057.448372554898,
+   "generated_tokens": 53800,
+   "steps": 15205,
+   "accepted": 38942,
+   "drafted": 106435,
+   "verified": 62744,
+   "mean_acceptance_length": 3.5611312068398555,
+   "draft_acceptance_rate": 0.3658758866914079,
+   "verified_fraction": 0.5895053318927045,
+   "trimmed_req_steps": 12125
+  }
+ ],
+ "aggregate": {
+  "seconds": {
+   "mean": 5.929792165756226,
+   "std": 0.010070349414586168
+  },
+  "tokens_per_s": {
+   "mean": 9072.856820787725,
+   "std": 15.421211766017885
+  },
+  "mean_acceptance_length": {
+   "mean": 3.562639367549174,
+   "std": 0.0022530081299352357
+  },
+  "draft_acceptance_rate": {
+   "mean": 0.3660913382213106,
+   "std": 0.00032185830427642963
+  },
+  "verified_fraction": {
+   "mean": 0.591058052533115,
+   "std": 0.0012731993996808993
+  },
+  "trimmed_req_steps": {
+   "mean": 12145.333333333334,
+   "std": 34.56716489515576
+  }
+ },
+ "final_bias": [
+  0.10858734193747076,
+  0.08713745434498513,
+  0.10532052980946546,
+  0.1376905834009774,
+  0.05674052513984985,
+  0.024180168847782263,
+  -0.03918000403849215
+ ],
+ "budget": [
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1497,
+   "admitted": 1497
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1497,
+   "admitted": 1497
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1388,
+   "admitted": 1388
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1018,
+   "admitted": 1018
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1191,
+   "admitted": 1191
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1085,
+   "admitted": 1085
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1077,
+   "admitted": 1077
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1043,
+   "admitted": 1043
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1058,
+   "admitted": 1058
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1106,
+   "admitted": 1106
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1024,
+   "admitted": 1024
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 961,
+   "admitted": 961
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1001,
+   "admitted": 1001
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 928,
+   "admitted": 928
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 960,
+   "admitted": 960
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1021,
+   "admitted": 1021
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1087,
+   "admitted": 1087
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1047,
+   "admitted": 1047
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1001,
+   "admitted": 1001
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1015,
+   "admitted": 1015
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1024,
+   "admitted": 1024
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1041,
+   "admitted": 1041
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1076,
+   "admitted": 1076
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1051,
+   "admitted": 1051
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1038,
+   "admitted": 1038
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1012,
+   "admitted": 1012
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1130,
+   "admitted": 1130
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1146,
+   "admitted": 1146
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1017,
+   "admitted": 1017
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1046,
+   "admitted": 1046
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1043,
+   "admitted": 1043
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1048,
+   "admitted": 1048
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1128,
+   "admitted": 1128
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1074,
+   "admitted": 1074
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1148,
+   "admitted": 1148
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1194,
+   "admitted": 1194
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1088,
+   "admitted": 1088
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1067,
+   "admitted": 1067
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1167,
+   "admitted": 1167
+  },
+  {
+   "num_reqs": 264,
+   "scheduled": 1848,
+   "budget": 1138,
+   "admitted": 1138
+  },
+  {
+   "num_reqs": 262,
+   "scheduled": 1834,
+   "budget": 1095,
+   "admitted": 1095
+  },
+  {
+   "num_reqs": 260,
+   "scheduled": 1820,
+   "budget": 1077,
+   "admitted": 1077
+  },
+  {
+   "num_reqs": 256,
+   "scheduled": 1792,
+   "budget": 1065,
+   "admitted": 1065
+  },
+  {
+   "num_reqs": 256,
+   "scheduled": 1792,
+   "budget": 1147,
+   "admitted": 1147
+  },
+  {
+   "num_reqs": 254,
+   "scheduled": 1778,
+   "budget": 1094,
+   "admitted": 1094
+  },
+  {
+   "num_reqs": 247,
+   "scheduled": 1729,
+   "budget": 1093,
+   "admitted": 1093
+  },
+  {
+   "num_reqs": 241,
+   "scheduled": 1687,
+   "budget": 1094,
+   "admitted": 1094
+  },
+  {
+   "num_reqs": 230,
+   "scheduled": 1610,
+   "budget": 1052,
+   "admitted": 1052
+  },
+  {
+   "num_reqs": 216,
+   "scheduled": 1512,
+   "budget": 980,
+   "admitted": 980
+  },
+  {
+   "num_reqs": 204,
+   "scheduled": 1428,
+   "budget": 887,
+   "admitted": 887
+  },
+  {
+   "num_reqs": 194,
+   "scheduled": 1358,
+   "budget": 958,
+   "admitted": 958
+  },
+  {
+   "num_reqs": 184,
+   "scheduled": 1288,
+   "budget": 877,
+   "admitted": 877
+  },
+  {
+   "num_reqs": 180,
+   "scheduled": 1260,
+   "budget": 862,
+   "admitted": 862
+  },
+  {
+   "num_reqs": 168,
+   "scheduled": 1176,
+   "budget": 856,
+   "admitted": 856
+  },
+  {
+   "num_reqs": 156,
+   "scheduled": 1092,
+   "budget": 814,
+   "admitted": 814
+  },
+  {
+   "num_reqs": 152,
+   "scheduled": 1064,
+   "budget": 758,
+   "admitted": 758
+  },
+  {
+   "num_reqs": 146,
+   "scheduled": 1022,
+   "budget": 724,
+   "admitted": 724
+  },
+  {
+   "num_reqs": 139,
+   "scheduled": 973,
+   "budget": 704,
+   "admitted": 704
+  },
+  {
+   "num_reqs": 118,
+   "scheduled": 826,
+   "budget": 650,
+   "admitted": 650
+  },
+  {
+   "num_reqs": 98,
+   "scheduled": 686,
+   "budget": 414,
+   "admitted": 414
+  },
+  {
+   "num_reqs": 94,
+   "scheduled": 658,
+   "budget": 418,
+   "admitted": 418
+  },
+  {
+   "num_reqs": 82,
+   "scheduled": 574,
+   "budget": 430,
+   "admitted": 430
+  },
+  {
+   "num_reqs": 65,
+   "scheduled": 455,
+   "budget": 319,
+   "admitted": 319
+  },
+  {
+   "num_reqs": 50,
+   "scheduled": 350,
+   "budget": 78,
+   "admitted": 78
+  },
+  {
+   "num_reqs": 44,
+   "scheduled": 308,
+   "budget": 84,
+   "admitted": 84
+  },
+  {
+   "num_reqs": 43,
+   "scheduled": 301,
+   "budget": 85,
+   "admitted": 85
+  },
+  {
+   "num_reqs": 41,
+   "scheduled": 287,
+   "budget": 87,
+   "admitted": 87
+  },
+  {
+   "num_reqs": 38,
+   "scheduled": 266,
+   "budget": 90,
+   "admitted": 90
+  },
+  {
+   "num_reqs": 34,
+   "scheduled": 238,
+   "budget": 94,
+   "admitted": 94
+  },
+  {
+   "num_reqs": 29,
+   "scheduled": 203,
+   "budget": 51,
+   "admitted": 51
+  },
+  {
+   "num_reqs": 24,
+   "scheduled": 168,
+   "budget": 72,
+   "admitted": 72
+  },
+  {
+   "num_reqs": 22,
+   "scheduled": 154,
+   "budget": 74,
+   "admitted": 74
+  },
+  {
+   "num_reqs": 22,
+   "scheduled": 154,
+   "budget": 90,
+   "admitted": 90
+  },
+  {
+   "num_reqs": 18,
+   "scheduled": 126,
+   "budget": 62,
+   "admitted": 62
+  },
+  {
+   "num_reqs": 16,
+   "scheduled": 112,
+   "budget": 48,
+   "admitted": 48
+  },
+  {
+   "num_reqs": 14,
+   "scheduled": 98,
+   "budget": 50,
+   "admitted": 50
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 26,
+   "admitted": 26
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 22,
+   "admitted": 22
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 26,
+   "admitted": 26
+  },
+  {
+   "num_reqs": 3,
+   "scheduled": 21,
+   "budget": 21,
+   "admitted": 21
+  },
+  {
+   "num_reqs": 3,
+   "scheduled": 21,
+   "budget": 13,
+   "admitted": 13
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1497,
+   "admitted": 1497
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1497,
+   "admitted": 1497
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1381,
+   "admitted": 1381
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1008,
+   "admitted": 1008
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1195,
+   "admitted": 1195
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1080,
+   "admitted": 1080
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1053,
+   "admitted": 1053
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1041,
+   "admitted": 1041
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1072,
+   "admitted": 1072
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1110,
+   "admitted": 1110
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1022,
+   "admitted": 1022
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 963,
+   "admitted": 963
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 999,
+   "admitted": 999
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 936,
+   "admitted": 936
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 957,
+   "admitted": 957
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1028,
+   "admitted": 1028
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1058,
+   "admitted": 1058
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1033,
+   "admitted": 1033
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1011,
+   "admitted": 1011
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1016,
+   "admitted": 1016
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1017,
+   "admitted": 1017
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1024,
+   "admitted": 1024
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1078,
+   "admitted": 1078
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1053,
+   "admitted": 1053
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1037,
+   "admitted": 1037
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1033,
+   "admitted": 1033
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1137,
+   "admitted": 1137
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1132,
+   "admitted": 1132
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1002,
+   "admitted": 1002
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1041,
+   "admitted": 1041
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1040,
+   "admitted": 1040
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1058,
+   "admitted": 1058
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1121,
+   "admitted": 1121
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1105,
+   "admitted": 1105
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1167,
+   "admitted": 1167
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1177,
+   "admitted": 1177
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1084,
+   "admitted": 1084
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1084,
+   "admitted": 1084
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1163,
+   "admitted": 1163
+  },
+  {
+   "num_reqs": 264,
+   "scheduled": 1848,
+   "budget": 1128,
+   "admitted": 1128
+  },
+  {
+   "num_reqs": 262,
+   "scheduled": 1834,
+   "budget": 1071,
+   "admitted": 1071
+  },
+  {
+   "num_reqs": 260,
+   "scheduled": 1820,
+   "budget": 1109,
+   "admitted": 1109
+  },
+  {
+   "num_reqs": 256,
+   "scheduled": 1792,
+   "budget": 1097,
+   "admitted": 1097
+  },
+  {
+   "num_reqs": 256,
+   "scheduled": 1792,
+   "budget": 1097,
+   "admitted": 1097
+  },
+  {
+   "num_reqs": 254,
+   "scheduled": 1778,
+   "budget": 1121,
+   "admitted": 1121
+  },
+  {
+   "num_reqs": 249,
+   "scheduled": 1743,
+   "budget": 1125,
+   "admitted": 1125
+  },
+  {
+   "num_reqs": 239,
+   "scheduled": 1673,
+   "budget": 1074,
+   "admitted": 1074
+  },
+  {
+   "num_reqs": 230,
+   "scheduled": 1610,
+   "budget": 1040,
+   "admitted": 1040
+  },
+  {
+   "num_reqs": 214,
+   "scheduled": 1498,
+   "budget": 986,
+   "admitted": 986
+  },
+  {
+   "num_reqs": 204,
+   "scheduled": 1428,
+   "budget": 883,
+   "admitted": 883
+  },
+  {
+   "num_reqs": 194,
+   "scheduled": 1358,
+   "budget": 917,
+   "admitted": 917
+  },
+  {
+   "num_reqs": 186,
+   "scheduled": 1302,
+   "budget": 895,
+   "admitted": 895
+  },
+  {
+   "num_reqs": 181,
+   "scheduled": 1267,
+   "budget": 893,
+   "admitted": 893
+  },
+  {
+   "num_reqs": 164,
+   "scheduled": 1148,
+   "budget": 849,
+   "admitted": 849
+  },
+  {
+   "num_reqs": 158,
+   "scheduled": 1106,
+   "budget": 809,
+   "admitted": 809
+  },
+  {
+   "num_reqs": 152,
+   "scheduled": 1064,
+   "budget": 750,
+   "admitted": 750
+  },
+  {
+   "num_reqs": 146,
+   "scheduled": 1022,
+   "budget": 738,
+   "admitted": 738
+  },
+  {
+   "num_reqs": 138,
+   "scheduled": 966,
+   "budget": 693,
+   "admitted": 693
+  },
+  {
+   "num_reqs": 116,
+   "scheduled": 812,
+   "budget": 652,
+   "admitted": 652
+  },
+  {
+   "num_reqs": 103,
+   "scheduled": 721,
+   "budget": 409,
+   "admitted": 409
+  },
+  {
+   "num_reqs": 100,
+   "scheduled": 700,
+   "budget": 412,
+   "admitted": 412
+  },
+  {
+   "num_reqs": 78,
+   "scheduled": 546,
+   "budget": 434,
+   "admitted": 434
+  },
+  {
+   "num_reqs": 62,
+   "scheduled": 434,
+   "budget": 130,
+   "admitted": 130
+  },
+  {
+   "num_reqs": 57,
+   "scheduled": 399,
+   "budget": 135,
+   "admitted": 135
+  },
+  {
+   "num_reqs": 46,
+   "scheduled": 322,
+   "budget": 82,
+   "admitted": 82
+  },
+  {
+   "num_reqs": 44,
+   "scheduled": 308,
+   "budget": 84,
+   "admitted": 84
+  },
+  {
+   "num_reqs": 42,
+   "scheduled": 294,
+   "budget": 86,
+   "admitted": 86
+  },
+  {
+   "num_reqs": 38,
+   "scheduled": 266,
+   "budget": 90,
+   "admitted": 90
+  },
+  {
+   "num_reqs": 32,
+   "scheduled": 224,
+   "budget": 96,
+   "admitted": 96
+  },
+  {
+   "num_reqs": 29,
+   "scheduled": 203,
+   "budget": 67,
+   "admitted": 67
+  },
+  {
+   "num_reqs": 29,
+   "scheduled": 203,
+   "budget": 83,
+   "admitted": 83
+  },
+  {
+   "num_reqs": 27,
+   "scheduled": 189,
+   "budget": 69,
+   "admitted": 69
+  },
+  {
+   "num_reqs": 22,
+   "scheduled": 154,
+   "budget": 106,
+   "admitted": 106
+  },
+  {
+   "num_reqs": 19,
+   "scheduled": 133,
+   "budget": 77,
+   "admitted": 77
+  },
+  {
+   "num_reqs": 16,
+   "scheduled": 112,
+   "budget": 48,
+   "admitted": 48
+  },
+  {
+   "num_reqs": 16,
+   "scheduled": 112,
+   "budget": 48,
+   "admitted": 48
+  },
+  {
+   "num_reqs": 12,
+   "scheduled": 84,
+   "budget": 36,
+   "admitted": 36
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 26,
+   "admitted": 26
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 26,
+   "admitted": 26
+  },
+  {
+   "num_reqs": 3,
+   "scheduled": 21,
+   "budget": 13,
+   "admitted": 13
+  },
+  {
+   "num_reqs": 3,
+   "scheduled": 21,
+   "budget": 21,
+   "admitted": 21
+  },
+  {
+   "num_reqs": 3,
+   "scheduled": 21,
+   "budget": 13,
+   "admitted": 13
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1497,
+   "admitted": 1497
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1497,
+   "admitted": 1497
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1386,
+   "admitted": 1386
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1020,
+   "admitted": 1020
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1188,
+   "admitted": 1188
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1075,
+   "admitted": 1075
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1079,
+   "admitted": 1079
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1024,
+   "admitted": 1024
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1051,
+   "admitted": 1051
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1094,
+   "admitted": 1094
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1034,
+   "admitted": 1034
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 978,
+   "admitted": 978
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 989,
+   "admitted": 989
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 936,
+   "admitted": 936
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 971,
+   "admitted": 971
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 985,
+   "admitted": 985
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1095,
+   "admitted": 1095
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1033,
+   "admitted": 1033
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 997,
+   "admitted": 997
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1045,
+   "admitted": 1045
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1015,
+   "admitted": 1015
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1027,
+   "admitted": 1027
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1108,
+   "admitted": 1108
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1052,
+   "admitted": 1052
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1038,
+   "admitted": 1038
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1027,
+   "admitted": 1027
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1128,
+   "admitted": 1128
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1151,
+   "admitted": 1151
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1002,
+   "admitted": 1002
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1045,
+   "admitted": 1045
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1005,
+   "admitted": 1005
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1069,
+   "admitted": 1069
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1104,
+   "admitted": 1104
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1097,
+   "admitted": 1097
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1142,
+   "admitted": 1142
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1190,
+   "admitted": 1190
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1105,
+   "admitted": 1105
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1061,
+   "admitted": 1061
+  },
+  {
+   "num_reqs": 269,
+   "scheduled": 1883,
+   "budget": 1189,
+   "admitted": 1189
+  },
+  {
+   "num_reqs": 264,
+   "scheduled": 1848,
+   "budget": 1118,
+   "admitted": 1118
+  },
+  {
+   "num_reqs": 262,
+   "scheduled": 1834,
+   "budget": 1075,
+   "admitted": 1075
+  },
+  {
+   "num_reqs": 260,
+   "scheduled": 1820,
+   "budget": 1066,
+   "admitted": 1066
+  },
+  {
+   "num_reqs": 256,
+   "scheduled": 1792,
+   "budget": 1081,
+   "admitted": 1081
+  },
+  {
+   "num_reqs": 256,
+   "scheduled": 1792,
+   "budget": 1137,
+   "admitted": 1137
+  },
+  {
+   "num_reqs": 252,
+   "scheduled": 1764,
+   "budget": 1106,
+   "admitted": 1106
+  },
+  {
+   "num_reqs": 247,
+   "scheduled": 1729,
+   "budget": 1125,
+   "admitted": 1125
+  },
+  {
+   "num_reqs": 237,
+   "scheduled": 1659,
+   "budget": 1076,
+   "admitted": 1076
+  },
+  {
+   "num_reqs": 226,
+   "scheduled": 1582,
+   "budget": 1009,
+   "admitted": 1009
+  },
+  {
+   "num_reqs": 214,
+   "scheduled": 1498,
+   "budget": 948,
+   "admitted": 948
+  },
+  {
+   "num_reqs": 204,
+   "scheduled": 1428,
+   "budget": 894,
+   "admitted": 894
+  },
+  {
+   "num_reqs": 194,
+   "scheduled": 1358,
+   "budget": 951,
+   "admitted": 951
+  },
+  {
+   "num_reqs": 182,
+   "scheduled": 1274,
+   "budget": 857,
+   "admitted": 857
+  },
+  {
+   "num_reqs": 180,
+   "scheduled": 1260,
+   "budget": 905,
+   "admitted": 905
+  },
+  {
+   "num_reqs": 168,
+   "scheduled": 1176,
+   "budget": 856,
+   "admitted": 856
+  },
+  {
+   "num_reqs": 158,
+   "scheduled": 1106,
+   "budget": 788,
+   "admitted": 788
+  },
+  {
+   "num_reqs": 151,
+   "scheduled": 1057,
+   "budget": 770,
+   "admitted": 770
+  },
+  {
+   "num_reqs": 146,
+   "scheduled": 1022,
+   "budget": 693,
+   "admitted": 693
+  },
+  {
+   "num_reqs": 133,
+   "scheduled": 931,
+   "budget": 688,
+   "admitted": 688
+  },
+  {
+   "num_reqs": 122,
+   "scheduled": 854,
+   "budget": 651,
+   "admitted": 651
+  },
+  {
+   "num_reqs": 103,
+   "scheduled": 721,
+   "budget": 409,
+   "admitted": 409
+  },
+  {
+   "num_reqs": 94,
+   "scheduled": 658,
+   "budget": 418,
+   "admitted": 418
+  },
+  {
+   "num_reqs": 78,
+   "scheduled": 546,
+   "budget": 434,
+   "admitted": 434
+  },
+  {
+   "num_reqs": 62,
+   "scheduled": 434,
+   "budget": 130,
+   "admitted": 130
+  },
+  {
+   "num_reqs": 50,
+   "scheduled": 350,
+   "budget": 78,
+   "admitted": 78
+  },
+  {
+   "num_reqs": 46,
+   "scheduled": 322,
+   "budget": 82,
+   "admitted": 82
+  },
+  {
+   "num_reqs": 44,
+   "scheduled": 308,
+   "budget": 84,
+   "admitted": 84
+  },
+  {
+   "num_reqs": 42,
+   "scheduled": 294,
+   "budget": 86,
+   "admitted": 86
+  },
+  {
+   "num_reqs": 39,
+   "scheduled": 273,
+   "budget": 89,
+   "admitted": 89
+  },
+  {
+   "num_reqs": 35,
+   "scheduled": 245,
+   "budget": 93,
+   "admitted": 93
+  },
+  {
+   "num_reqs": 29,
+   "scheduled": 203,
+   "budget": 67,
+   "admitted": 67
+  },
+  {
+   "num_reqs": 29,
+   "scheduled": 203,
+   "budget": 67,
+   "admitted": 67
+  },
+  {
+   "num_reqs": 25,
+   "scheduled": 175,
+   "budget": 71,
+   "admitted": 71
+  },
+  {
+   "num_reqs": 23,
+   "scheduled": 161,
+   "budget": 73,
+   "admitted": 73
+  },
+  {
+   "num_reqs": 22,
+   "scheduled": 154,
+   "budget": 74,
+   "admitted": 74
+  },
+  {
+   "num_reqs": 17,
+   "scheduled": 119,
+   "budget": 47,
+   "admitted": 47
+  },
+  {
+   "num_reqs": 13,
+   "scheduled": 91,
+   "budget": 35,
+   "admitted": 35
+  },
+  {
+   "num_reqs": 12,
+   "scheduled": 84,
+   "budget": 36,
+   "admitted": 36
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 9,
+   "scheduled": 63,
+   "budget": 23,
+   "admitted": 23
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 22,
+   "admitted": 22
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 26,
+   "admitted": 26
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 26,
+   "admitted": 26
+  },
+  {
+   "num_reqs": 6,
+   "scheduled": 42,
+   "budget": 26,
+   "admitted": 26
+  },
+  {
+   "num_reqs": 3,
+   "scheduled": 21,
+   "budget": 13,
+   "admitted": 13
+  },
+  {
+   "num_reqs": 1,
+   "scheduled": 7,
+   "budget": 7,
+   "admitted": 7
+  }
+ ],
+ "calibration": [
+  {
+   "pos": 0,
+   "n": 46152,
+   "raw_mean": 0.865249247876367,
+   "cal_mean": 0.7957278342002352,
+   "empirical": 0.7979935864101231
+  },
+  {
+   "pos": 1,
+   "n": 35813,
+   "raw_mean": 0.8475807300937228,
+   "cal_mean": 0.7690088649112788,
+   "empirical": 0.7699438751291431
+  },
+  {
+   "pos": 2,
+   "n": 24888,
+   "raw_mean": 0.8391031362978506,
+   "cal_mean": 0.7918472859940451,
+   "empirical": 0.7931935069109611
+  },
+  {
+   "pos": 3,
+   "n": 16745,
+   "raw_mean": 0.8700217036337381,
+   "cal_mean": 0.8025892487694742,
+   "empirical": 0.800477754553598
+  },
+  {
+   "pos": 4,
+   "n": 11532,
+   "raw_mean": 0.8920836077897738,
+   "cal_mean": 0.8506824477441457,
+   "empirical": 0.8511966701352758
+  },
+  {
+   "pos": 5,
+   "n": 8525,
+   "raw_mean": 0.8995268525685732,
+   "cal_mean": 0.8559506793622402,
+   "empirical": 0.8147800586510264
+  },
+  {
+   "pos": 6,
+   "n": 6019,
+   "raw_mean": 0.9058077252818255,
+   "cal_mean": 0.8728615253354254,
+   "empirical": 0.8748961621531816
+  }
+ ]
+}

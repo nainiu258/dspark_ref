@@ -1,0 +1,56 @@
+One decode step of Qwen3-8B + DSpark (adaptive verification on)
+================================================================
+
+Trace files (torch.profiler, Chrome trace JSON; open with Perfetto):
+  full (CPU+CUDA, Python stacks): trace_decode_step_256.json          (8.1 MB)
+  lite (CUDA only, no stacks)   : trace_decode_step_256_lite.json     (0.8 MB)
+  metadata                      : trace_decode_step_256.meta.json
+
+How to view:
+  1. Open https://ui.perfetto.dev
+  2. "Open trace file" -> select the JSON above
+  Recommended: start with the lite trace (fast); use the full trace when you
+  need the CPU call tree. The GPU track is named "stream 7".
+
+Profiled step:
+  engine_step = 18
+  num_reqs = 256
+  total_scheduled_tokens = 2048   (256 requests * (1 bonus + 7 drafts))
+  num_reqs_with_spec_tokens = 256
+  mode: greedy, 200 max tokens, fp8 KV, adaptive verification enabled
+
+Trace contents (full trace):
+  21140 events: 451 CUDA kernels, 2111 cpu ops, 16837 python_function frames,
+  332 cuda_driver, 239 cuda_runtime, 36 gpu_memset, 6 gpu_memcpy
+  GPU kernel time total = 53.2 ms over a 61-64 ms span
+  All kernels on one stream ("stream 7").
+
+Kernel breakdown:
+  name                                              count   total ms
+  nvjet GEMM kernels                                  144     29.71
+    nvjet_sm90_tst_256x160_64x4_2x1_v_bz_coopA_TNT     72     19.37
+    nvjet_sm90_tst_128x216_64x4_2x1_v_bz_coopA_TNT     72     10.34
+  FlashAttnFwdSm90 (target attention)                  36     18.77
+  Triton kernels (norms/activations/sampling/...)     181      3.48
+    triton_poi_fused_mul_silu_slice_1                    ?      1.42
+  reshape_and_cache_flash (fp8 KV insert)              36      0.72
+  _assign_draft_token_budget_kernel                     1      0.018
+  everything else                                       53      ~0.50
+
+What to look for:
+  - The target verify forward (8B, 2048 tokens) dominates: GEMMs + FlashAttention.
+  - DSpark draft forward + Markov/confidence heads and sampling follow the
+    target forward (same step); the small GEMMs/norms are in the tail of the
+    step.
+  - `_assign_draft_token_budget_kernel` is the adaptive-verification global
+    budget admission kernel (one launch, ~18 us).
+  - In the full trace, search the CPU track for
+    `adaptive_verification.py(399): get_num_tokens`,
+    `...: compact_batch`, and `model_runner.py ... execute_model`
+    to see the host-side budget selection and step orchestration.
+
+Caveats:
+  - CUPTI instrumentation slows CUDA graph replay down; use the trace for
+    kernel order / coverage / relative breakdown, not absolute step latency.
+  - For unprofiled timing, the 256-request run does ~5.57 s for ~55 decode
+    steps (~100 ms per batch step including scheduling and prefill tail).

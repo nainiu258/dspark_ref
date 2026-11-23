@@ -1,0 +1,2494 @@
+{
+  "workload": "120 short prompts; first N entries, cycle when N > 120; mean input length approximately 2700 tokens",
+  "concurrencies": [
+    16,
+    32,
+    64,
+    128,
+    256
+  ],
+  "repeats": 3,
+  "max_tokens_per_request": 200,
+  "kv_cache_dtype": "fp8",
+  "gpu": "same single H100 for all groups",
+  "timing_scope": "CUDA event intervals for target forward + DSpark draft; exclude prefill/mixed batches and no-forward calls; sampling and inter-step scheduling not included; not a sum of pure kernel durations",
+  "baseline": "DSpark fixed seven draft tokens, adaptive verification disabled",
+  "fitted": "token/KV fit from cost_fit_short.json with wall_overhead_ms overridden to 0; raw confidence unchanged",
+  "rows": [
+    {
+      "concurrency": 16,
+      "variant": "baseline",
+      "source": "decode_sweep_baseline_16.json",
+      "config": {
+        "mode": "baseline",
+        "num_reqs": 16,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 16,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_baseline_16.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 76.0,
+          "std": 0.0,
+          "values": [
+            76,
+            76,
+            76
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 589.6351790428162,
+          "std": 0.15838138396466822,
+          "values": [
+            589.4518733024597,
+            589.6153588294983,
+            589.8383049964905
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 153.83909324308237,
+          "std": 0.029983653215338555,
+          "values": [
+            153.82819187641144,
+            153.80905590951443,
+            153.88003194332123
+          ]
+        },
+        "total_ms": {
+          "mean": 743.4742722858986,
+          "std": 0.18236385852755285,
+          "values": [
+            743.2800651788712,
+            743.4244147390127,
+            743.7183369398117
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 7.758357618984424,
+          "std": 0.0020839655784824587,
+          "values": [
+            7.755945701348154,
+            7.758096826703925,
+            7.761030328901191
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 2.0241985953037154,
+          "std": 0.00039452175283331543,
+          "values": [
+            2.0240551562685716,
+            2.023803367230453,
+            2.0247372624121214
+          ]
+        },
+        "ms_per_step": {
+          "mean": 9.782556214288137,
+          "std": 0.002399524454309605,
+          "values": [
+            9.780000857616725,
+            9.781900193934378,
+            9.785767591313311
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 40.0,
+          "std": 0.0,
+          "values": [
+            40,
+            40,
+            40
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 8.274178942044575,
+          "std": 0.00356895258797001,
+          "values": [
+            8.273300838470458,
+            8.270313596725464,
+            8.278922390937804
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 2.1791525304317476,
+          "std": 0.0006939724250281332,
+          "values": [
+            2.1792031943798067,
+            2.1782783925533296,
+            2.179976004362106
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.76056338028169,
+        "std": 0.0,
+        "values": [
+          3.76056338028169,
+          3.76056338028169,
+          3.76056338028169
+        ]
+      },
+      "verified_fraction": {
+        "mean": 1.0,
+        "std": 0.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 0.0,
+      "decode_cost_reduction_vs_raw_pct": -4.726996396183414,
+      "mismatched_output_requests_vs_baseline": 0
+    },
+    {
+      "concurrency": 16,
+      "variant": "raw",
+      "source": "decode_sweep_raw_16.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 16,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 16,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_raw_16.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 73.0,
+          "std": 0.0,
+          "values": [
+            73,
+            73,
+            73
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 561.1086389223734,
+          "std": 0.04232494668883649,
+          "values": [
+            561.098304271698,
+            561.0627474784851,
+            561.1648650169373
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 148.80790396531424,
+          "std": 0.03872712754882767,
+          "values": [
+            148.7697924375534,
+            148.86102318763733,
+            148.79289627075195
+          ]
+        },
+        "total_ms": {
+          "mean": 709.9165428876877,
+          "std": 0.03696047206078176,
+          "values": [
+            709.8680967092514,
+            709.9237706661224,
+            709.9577612876892
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 7.68641971126539,
+          "std": 0.0005797937902581953,
+          "values": [
+            7.6862781407081915,
+            7.685791061349111,
+            7.6871899317388666
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 2.0384644378810166,
+          "std": 0.0005305085965592543,
+          "values": [
+            2.0379423621582657,
+            2.039192098460785,
+            2.0382588530239993
+          ]
+        },
+        "ms_per_step": {
+          "mean": 9.724884149146407,
+          "std": 0.000506307836449615,
+          "values": [
+            9.724220502866457,
+            9.724983159809897,
+            9.725448784762866
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 34.0,
+          "std": 0.0,
+          "values": [
+            34,
+            34,
+            34
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 8.086238122453876,
+          "std": 0.0006523459767587165,
+          "values": [
+            8.08658639122458,
+            8.085324147168327,
+            8.086803828968721
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 2.140409418180877,
+          "std": 0.0005892230696493792,
+          "values": [
+            2.14016848451951,
+            2.141220709856819,
+            2.139839060166303
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.6392333709131903,
+        "std": 0.0,
+        "values": [
+          3.6392333709131903,
+          3.6392333709131903,
+          3.6392333709131903
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.9887260428410372,
+        "std": 0.0,
+        "values": [
+          0.9887260428410372,
+          0.9887260428410372,
+          0.9887260428410372
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 4.513636940661536,
+      "decode_cost_reduction_vs_raw_pct": 0.0,
+      "mismatched_output_requests_vs_baseline": 16
+    },
+    {
+      "concurrency": 16,
+      "variant": "fitted",
+      "source": "decode_sweep_fitted_16.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 16,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 16,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_fitted_16.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": true,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": "/data/workspace/chenpengfei/dspark_longbench/cost_fit_short.json",
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 74.0,
+          "std": 0.0,
+          "values": [
+            74,
+            74,
+            74
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 583.7774192492167,
+          "std": 0.21535120555143203,
+          "values": [
+            584.0807385444641,
+            583.6020474433899,
+            583.6494717597961
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 154.67781301339468,
+          "std": 0.047856452539085666,
+          "values": [
+            154.74387097358704,
+            154.65753626823425,
+            154.63203179836273
+          ]
+        },
+        "total_ms": {
+          "mean": 738.4552322626114,
+          "std": 0.26134241592871077,
+          "values": [
+            738.8246095180511,
+            738.2595837116241,
+            738.2815035581589
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 7.888884043908334,
+          "std": 0.002910151426370996,
+          "values": [
+            7.892982953303569,
+            7.886514154640404,
+            7.887155023781029
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 2.090240716397225,
+          "std": 0.000646708818095864,
+          "values": [
+            2.09113339153496,
+            2.08996670632749,
+            2.089622051329226
+          ]
+        },
+        "ms_per_step": {
+          "mean": 9.97912476030556,
+          "std": 0.0035316542693075246,
+          "values": [
+            9.98411634483853,
+            9.976480860967893,
+            9.976777075110254
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 40.0,
+          "std": 0.0,
+          "values": [
+            40,
+            40,
+            40
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 8.39244483311971,
+          "std": 0.004184997817210803,
+          "values": [
+            8.39806649684906,
+            8.388031196594238,
+            8.391236805915833
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 2.204974659283956,
+          "std": 0.0006192097742486249,
+          "values": [
+            2.205816775560379,
+            2.2043456077575683,
+            2.2047615945339203
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.6515323496027237,
+        "std": 4.440892098500626e-16,
+        "values": [
+          3.651532349602724,
+          3.651532349602724,
+          3.651532349602724
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.7485000810766985,
+        "std": 0.0,
+        "values": [
+          0.7485000810766985,
+          0.7485000810766985,
+          0.7485000810766985
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 0.6750791803266543,
+      "decode_cost_reduction_vs_raw_pct": -4.0200062473313425,
+      "mismatched_output_requests_vs_baseline": 16
+    },
+    {
+      "concurrency": 32,
+      "variant": "baseline",
+      "source": "decode_sweep_baseline_32.json",
+      "config": {
+        "mode": "baseline",
+        "num_reqs": 32,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 32,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_baseline_32.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 77.0,
+          "std": 0.0,
+          "values": [
+            77,
+            77,
+            77
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 723.9924038251241,
+          "std": 0.30302545476958986,
+          "values": [
+            724.1138215065002,
+            723.5757737159729,
+            724.2876162528992
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 178.00769019126892,
+          "std": 0.06661302886610589,
+          "values": [
+            178.07142329216003,
+            177.91574442386627,
+            178.03590285778046
+          ]
+        },
+        "total_ms": {
+          "mean": 902.0000940163931,
+          "std": 0.36402107356625774,
+          "values": [
+            902.1852447986603,
+            901.4915181398392,
+            902.3235191106796
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 9.402498750975639,
+          "std": 0.003935395516488643,
+          "values": [
+            9.404075603980523,
+            9.39708797033731,
+            9.40633267860908
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 2.3117881843021943,
+          "std": 0.0008651042709884128,
+          "values": [
+            2.3126158869111695,
+            2.310594083426835,
+            2.3121545825685774
+          ]
+        },
+        "ms_per_step": {
+          "mean": 11.714286935277832,
+          "std": 0.004727546409951262,
+          "values": [
+            11.716691490891693,
+            11.707682053764145,
+            11.718487261177657
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 40.0,
+          "std": 0.0,
+          "values": [
+            40,
+            40,
+            40
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 10.627917059262593,
+          "std": 0.007221201953314215,
+          "values": [
+            10.619425582885743,
+            10.627249574661255,
+            10.637076020240784
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 2.558089051644007,
+          "std": 0.0008823943546002051,
+          "values": [
+            2.55729598402977,
+            2.5576511919498444,
+            2.559319978952408
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.7698598130841123,
+        "std": 0.0,
+        "values": [
+          3.7698598130841123,
+          3.7698598130841123,
+          3.7698598130841123
+        ]
+      },
+      "verified_fraction": {
+        "mean": 1.0,
+        "std": 0.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 0.0,
+      "decode_cost_reduction_vs_raw_pct": -9.915342041923214,
+      "mismatched_output_requests_vs_baseline": 0
+    },
+    {
+      "concurrency": 32,
+      "variant": "raw",
+      "source": "decode_sweep_raw_32.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 32,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 32,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_raw_32.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 70.0,
+          "std": 0.0,
+          "values": [
+            70,
+            70,
+            70
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 655.7110608418783,
+          "std": 0.3646652161440998,
+          "values": [
+            655.2550382614136,
+            655.7304968833923,
+            656.1476473808289
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 164.92059735953808,
+          "std": 0.025150639795906617,
+          "values": [
+            164.9094394147396,
+            164.89692813158035,
+            164.95542453229427
+          ]
+        },
+        "total_ms": {
+          "mean": 820.6316582014164,
+          "std": 0.38319118406603914,
+          "values": [
+            820.1644776761532,
+            820.6274250149727,
+            821.1030719131231
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 9.36730086916969,
+          "std": 0.005209503087772643,
+          "values": [
+            9.360786260877337,
+            9.367578526905605,
+            9.373537819726126
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 2.3560085337076866,
+          "std": 0.0003592948542272899,
+          "values": [
+            2.35584913449628,
+            2.355670401879719,
+            2.356506064747061
+          ]
+        },
+        "ms_per_step": {
+          "mean": 11.723309402877376,
+          "std": 0.0054741597723723615,
+          "values": [
+            11.716635395373617,
+            11.723248928785324,
+            11.730043884473188
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 40.0,
+          "std": 0.0,
+          "values": [
+            40,
+            40,
+            40
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 10.133721057573954,
+          "std": 0.010147543193993778,
+          "values": [
+            10.121427965164184,
+            10.133455204963685,
+            10.146280002593993
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 2.5498552004496258,
+          "std": 0.0008615155102874529,
+          "values": [
+            2.549079990386963,
+            2.549428802728653,
+            2.551056808233261
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.7609329446064144,
+        "std": 4.440892098500626e-16,
+        "values": [
+          3.760932944606414,
+          3.760932944606414,
+          3.760932944606414
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.8009995835068722,
+        "std": 0.0,
+        "values": [
+          0.8009995835068722,
+          0.8009995835068722,
+          0.8009995835068722
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 9.020889948321653,
+      "decode_cost_reduction_vs_raw_pct": 0.0,
+      "mismatched_output_requests_vs_baseline": 10
+    },
+    {
+      "concurrency": 32,
+      "variant": "fitted",
+      "source": "decode_sweep_fitted_32.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 32,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 32,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_fitted_32.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": true,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": "/data/workspace/chenpengfei/dspark_longbench/cost_fit_short.json",
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 78.0,
+          "std": 0.0,
+          "values": [
+            78,
+            78,
+            78
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 704.9677767753601,
+          "std": 0.6872596213181228,
+          "values": [
+            704.4357781410217,
+            704.5293459892273,
+            705.9382061958313
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 181.66116269429526,
+          "std": 0.13767549319906996,
+          "values": [
+            181.55267238616943,
+            181.57539284229279,
+            181.85542285442352
+          ]
+        },
+        "total_ms": {
+          "mean": 886.6289394696554,
+          "std": 0.8249271106381241,
+          "values": [
+            885.9884505271912,
+            886.1047388315201,
+            887.7936290502548
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 9.038048420196924,
+          "std": 0.008811020786129543,
+          "values": [
+            9.031227924884893,
+            9.032427512682402,
+            9.050489823023478
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 2.3289892653114777,
+          "std": 0.0017650704256291286,
+          "values": [
+            2.327598363925249,
+            2.3278896518242664,
+            2.331479780184917
+          ]
+        },
+        "ms_per_step": {
+          "mean": 11.367037685508402,
+          "std": 0.010575988597924666,
+          "values": [
+            11.358826288810143,
+            11.360317164506668,
+            11.381969603208395
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 44.0,
+          "std": 0.0,
+          "values": [
+            44,
+            44,
+            44
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 9.939370653846046,
+          "std": 0.014081301616831205,
+          "values": [
+            9.927835616198452,
+            9.931080016222866,
+            9.959196329116821
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 2.540122174855435,
+          "std": 0.002883654025012879,
+          "values": [
+            2.538040719249032,
+            2.5381258238445628,
+            2.5441999814727088
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.57649667405765,
+        "std": 0.0,
+        "values": [
+          3.57649667405765,
+          3.57649667405765,
+          3.57649667405765
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.6860152043078872,
+        "std": 0.0,
+        "values": [
+          0.6860152043078872,
+          0.6860152043078872,
+          0.6860152043078872
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 1.7041189517279953,
+      "decode_cost_reduction_vs_raw_pct": -8.042253867330151,
+      "mismatched_output_requests_vs_baseline": 31
+    },
+    {
+      "concurrency": 64,
+      "variant": "baseline",
+      "source": "decode_sweep_baseline_64.json",
+      "config": {
+        "mode": "baseline",
+        "num_reqs": 64,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 64,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_baseline_64.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 77.0,
+          "std": 0.0,
+          "values": [
+            77,
+            77,
+            77
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 1110.634023507436,
+          "std": 0.8200810084751785,
+          "values": [
+            1111.5585885047913,
+            1109.5653715133667,
+            1110.7781105041504
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 259.00042661031085,
+          "std": 0.3762531533834582,
+          "values": [
+            259.38531255722046,
+            258.4897906780243,
+            259.12617659568787
+          ]
+        },
+        "total_ms": {
+          "mean": 1369.634450117747,
+          "std": 1.1946581277606498,
+          "values": [
+            1370.9439010620117,
+            1368.055162191391,
+            1369.9042870998383
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 14.423818487109562,
+          "std": 0.010650402707469897,
+          "values": [
+            14.435825824737549,
+            14.409939889783983,
+            14.425689746807148
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 3.363641904030011,
+          "std": 0.004886404589395634,
+          "values": [
+            3.368640422821045,
+            3.35701026854577,
+            3.365275020723219
+          ]
+        },
+        "ms_per_step": {
+          "mean": 17.78746039113957,
+          "std": 0.015515040620268355,
+          "values": [
+            17.804466247558594,
+            17.766950158329752,
+            17.790964767530365
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 36.0,
+          "std": 0.0,
+          "values": [
+            36,
+            36,
+            36
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 17.56266659277457,
+          "std": 0.0227648951191484,
+          "values": [
+            17.583994547526043,
+            17.531117227342392,
+            17.57288800345527
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 4.070416289347189,
+          "std": 0.008174562060918933,
+          "values": [
+            4.071806225511763,
+            4.0597821937667,
+            4.079660448763105
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.728113262062988,
+        "std": 4.440892098500626e-16,
+        "values": [
+          3.7281132620629878,
+          3.7281132620629878,
+          3.7281132620629878
+        ]
+      },
+      "verified_fraction": {
+        "mean": 1.0,
+        "std": 0.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 0.0,
+      "decode_cost_reduction_vs_raw_pct": -13.879794317769845,
+      "mismatched_output_requests_vs_baseline": 0
+    },
+    {
+      "concurrency": 64,
+      "variant": "raw",
+      "source": "decode_sweep_raw_64.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 64,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 64,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_raw_64.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 71.0,
+          "std": 0.0,
+          "values": [
+            71,
+            71,
+            71
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 956.5104111035665,
+          "std": 0.7802343929460043,
+          "values": [
+            955.880898475647,
+            956.0403528213501,
+            957.6099820137024
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 246.19148902098337,
+          "std": 0.18988620284672703,
+          "values": [
+            246.0949774980545,
+            246.0227210521698,
+            246.45676851272583
+          ]
+        },
+        "total_ms": {
+          "mean": 1202.7019001245499,
+          "std": 0.9657512906415814,
+          "values": [
+            1201.9758759737015,
+            1202.06307387352,
+            1204.0667505264282
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 13.471977621176991,
+          "std": 0.010989216802056358,
+          "values": [
+            13.463111246135872,
+            13.465357081990847,
+            13.487464535404259
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 3.4674857608589207,
+          "std": 0.0026744535612214762,
+          "values": [
+            3.4661264436345705,
+            3.4651087472136592,
+            3.471222091728533
+          ]
+        },
+        "ms_per_step": {
+          "mean": 16.939463382035914,
+          "std": 0.013602130854107504,
+          "values": [
+            16.929237689770442,
+            16.930465829204504,
+            16.958686627132792
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 37.0,
+          "std": 0.0,
+          "values": [
+            37,
+            37,
+            37
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 15.563142329722913,
+          "std": 0.026288319831257595,
+          "values": [
+            15.526169132541966,
+            15.578259854703337,
+            15.584998001923433
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 4.050188425424937,
+          "std": 0.005394366224191535,
+          "values": [
+            4.042624041840837,
+            4.053113963152911,
+            4.054827271281062
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.7848769050410316,
+        "std": 0.0,
+        "values": [
+          3.7848769050410316,
+          3.7848769050410316,
+          3.7848769050410316
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.7552754982415005,
+        "std": 0.0,
+        "values": [
+          0.7552754982415005,
+          0.7552754982415005,
+          0.7552754982415005
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 12.188109752850185,
+      "decode_cost_reduction_vs_raw_pct": 0.0,
+      "mismatched_output_requests_vs_baseline": 64
+    },
+    {
+      "concurrency": 64,
+      "variant": "fitted",
+      "source": "decode_sweep_fitted_64.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 64,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 64,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_fitted_64.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": true,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": "/data/workspace/chenpengfei/dspark_longbench/cost_fit_short.json",
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 71.0,
+          "std": 0.0,
+          "values": [
+            71,
+            71,
+            71
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 922.065512975057,
+          "std": 2.199880359799484,
+          "values": [
+            924.0684509277344,
+            923.1256914138794,
+            919.0023965835571
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 243.47620257735252,
+          "std": 0.4273205728321588,
+          "values": [
+            243.83148822188377,
+            243.72191940248013,
+            242.87520010769367
+          ]
+        },
+        "total_ms": {
+          "mean": 1165.5417155524094,
+          "std": 2.6262995515577754,
+          "values": [
+            1167.8999391496181,
+            1166.8476108163595,
+            1161.8775966912508
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 12.986838210916295,
+          "std": 0.030984230419710934,
+          "values": [
+            13.015048604615977,
+            13.001770301603935,
+            12.943695726528974
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 3.4292422898218664,
+          "std": 0.006018599617354335,
+          "values": [
+            3.4342463129842784,
+            3.4327030901757762,
+            3.4207774663055446
+          ]
+        },
+        "ms_per_step": {
+          "mean": 16.41608050073816,
+          "std": 0.03699013452898346,
+          "values": [
+            16.449294917600255,
+            16.43447339177971,
+            16.364473192834517
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 37.0,
+          "std": 0.0,
+          "values": [
+            37,
+            37,
+            37
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 14.784185632929072,
+          "std": 0.06265268322483356,
+          "values": [
+            14.84479571677543,
+            14.809852471222749,
+            14.697908710789036
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 4.0100304156810305,
+          "std": 0.011475040371901729,
+          "values": [
+            4.020403900661984,
+            4.015651445131044,
+            3.994035901250066
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.6835948644793155,
+        "std": 4.440892098500626e-16,
+        "values": [
+          3.683594864479315,
+          3.683594864479315,
+          3.683594864479315
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.6472386386794375,
+        "std": 0.0,
+        "values": [
+          0.6472386386794375,
+          0.6472386386794375,
+          0.6472386386794375
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 14.901255918890755,
+      "decode_cost_reduction_vs_raw_pct": 3.089725273427457,
+      "mismatched_output_requests_vs_baseline": 64
+    },
+    {
+      "concurrency": 128,
+      "variant": "baseline",
+      "source": "decode_sweep_baseline_128.json",
+      "config": {
+        "mode": "baseline",
+        "num_reqs": 128,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 128,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_baseline_128.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 81.0,
+          "std": 0.0,
+          "values": [
+            81,
+            81,
+            81
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 1968.7354955673218,
+          "std": 2.311219471143057,
+          "values": [
+            1965.4695172309875,
+            1970.2560467720032,
+            1970.4809226989746
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 441.2640426158905,
+          "std": 3.2773675604605095,
+          "values": [
+            445.8906235694885,
+            438.71040093898773,
+            439.19110333919525
+          ]
+        },
+        "total_ms": {
+          "mean": 2409.9995381832123,
+          "std": 1.0042874108955655,
+          "values": [
+            2411.360140800476,
+            2408.966447710991,
+            2409.67202603817
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 24.305376488485454,
+          "std": 0.02853357371781556,
+          "values": [
+            24.265055768283798,
+            24.324148725580287,
+            24.32692497159228
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 5.447704229825809,
+          "std": 0.0404613279069198,
+          "values": [
+            5.504822513203562,
+            5.416177789370219,
+            5.422112386903645
+          ]
+        },
+        "ms_per_step": {
+          "mean": 29.753080718311264,
+          "std": 0.01239861001105525,
+          "values": [
+            29.769878281487358,
+            29.740326514950507,
+            29.749037358495926
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 36.0,
+          "std": 0.0,
+          "values": [
+            36,
+            36,
+            36
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 34.06220519101178,
+          "std": 0.017560575447014524,
+          "values": [
+            34.06683588027954,
+            34.08101987838745,
+            34.038759814368355
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 7.546400003963047,
+          "std": 0.007863916991514808,
+          "values": [
+            7.536547568109301,
+            7.546858681572808,
+            7.555793762207031
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.834621099554235,
+        "std": 0.0,
+        "values": [
+          3.834621099554235,
+          3.834621099554235,
+          3.834621099554235
+        ]
+      },
+      "verified_fraction": {
+        "mean": 1.0,
+        "std": 0.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 0.0,
+      "decode_cost_reduction_vs_raw_pct": -17.633150344201365,
+      "mismatched_output_requests_vs_baseline": 0
+    },
+    {
+      "concurrency": 128,
+      "variant": "raw",
+      "source": "decode_sweep_raw_128.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 128,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 128,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_raw_128.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 80.0,
+          "std": 0.0,
+          "values": [
+            80,
+            80,
+            80
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 1601.4738138516743,
+          "std": 3.542006616787383,
+          "values": [
+            1606.4312982559204,
+            1598.3735995292664,
+            1599.6165437698364
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 447.26800011098385,
+          "std": 1.5786267473232378,
+          "values": [
+            449.49238416552544,
+            446.3206725567579,
+            445.9909436106682
+          ]
+        },
+        "total_ms": {
+          "mean": 2048.7418139626584,
+          "std": 5.092014431965299,
+          "values": [
+            2055.923682421446,
+            2044.6942720860243,
+            2045.6074873805046
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 20.01842267314593,
+          "std": 0.04427508270984212,
+          "values": [
+            20.080391228199005,
+            19.97966999411583,
+            19.995206797122954
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 5.590850001387298,
+          "std": 0.019732834341540637,
+          "values": [
+            5.618654802069068,
+            5.579008406959474,
+            5.574886795133352
+          ]
+        },
+        "ms_per_step": {
+          "mean": 25.60927267453323,
+          "std": 0.06365018039956549,
+          "values": [
+            25.69904603026807,
+            25.558678401075305,
+            25.570093592256306
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 39.0,
+          "std": 0.0,
+          "values": [
+            39,
+            39,
+            39
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 24.870860336173294,
+          "std": 0.1294269218064563,
+          "values": [
+            25.022436141967773,
+            24.706215393848908,
+            24.8839294727032
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 7.326098046751103,
+          "std": 0.0469409801527929,
+          "values": [
+            7.390958773784148,
+            7.281420316451635,
+            7.305915050017528
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.574913374913375,
+        "std": 0.0,
+        "values": [
+          3.574913374913375,
+          3.574913374913375,
+          3.574913374913375
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.5879615879615879,
+        "std": 0.0,
+        "values": [
+          0.5879615879615879,
+          0.5879615879615879,
+          0.5879615879615879
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 14.98994993554602,
+      "decode_cost_reduction_vs_raw_pct": 0.0,
+      "mismatched_output_requests_vs_baseline": 128
+    },
+    {
+      "concurrency": 128,
+      "variant": "fitted",
+      "source": "decode_sweep_fitted_128.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 128,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 128,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_fitted_128.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": true,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": "/data/workspace/chenpengfei/dspark_longbench/cost_fit_short.json",
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 81.0,
+          "std": 0.0,
+          "values": [
+            81,
+            81,
+            81
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 1574.0967686971028,
+          "std": 4.702614525408811,
+          "values": [
+            1568.7247347831726,
+            1573.3875222206116,
+            1580.1780490875244
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 456.4417169441779,
+          "std": 0.7515186072547957,
+          "values": [
+            457.084126919508,
+            455.38726411759853,
+            456.8537597954273
+          ]
+        },
+        "total_ms": {
+          "mean": 2030.5384856412809,
+          "std": 4.748446221416581,
+          "values": [
+            2025.8088617026806,
+            2028.77478633821,
+            2037.0318088829517
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 19.433293440704972,
+          "std": 0.05805696944949159,
+          "values": [
+            19.366972034360156,
+            19.424537311365576,
+            19.50837097638919
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 5.635082925236765,
+          "std": 0.009278007496972544,
+          "values": [
+            5.643013912586518,
+            5.622064989106155,
+            5.640169874017621
+          ]
+        },
+        "ms_per_step": {
+          "mean": 25.06837636594174,
+          "std": 0.05862279285699421,
+          "values": [
+            25.009985946946674,
+            25.04660230047173,
+            25.14854085040681
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 40.0,
+          "std": 0.0,
+          "values": [
+            40,
+            40,
+            40
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 24.028325080871582,
+          "std": 0.04550639381690867,
+          "values": [
+            23.980531167984008,
+            24.01489839553833,
+            24.089545679092407
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 7.313463199138641,
+          "std": 0.01541216708906357,
+          "values": [
+            7.333707177639008,
+            7.296345615386963,
+            7.310336804389953
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.473244372556948,
+        "std": 0.0,
+        "values": [
+          3.473244372556948,
+          3.473244372556948,
+          3.473244372556948
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.5280264956771225,
+        "std": 0.0,
+        "values": [
+          0.5280264956771225,
+          0.5280264956771225,
+          0.5280264956771225
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 15.74527490689851,
+      "decode_cost_reduction_vs_raw_pct": 0.8885125591383769,
+      "mismatched_output_requests_vs_baseline": 128
+    },
+    {
+      "concurrency": 256,
+      "variant": "baseline",
+      "source": "decode_sweep_baseline_256.json",
+      "config": {
+        "mode": "baseline",
+        "num_reqs": 256,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 256,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_baseline_256.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 82.0,
+          "std": 0.0,
+          "values": [
+            82,
+            82,
+            82
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 3720.0382730166116,
+          "std": 3.3211972484784407,
+          "values": [
+            3715.7931818962097,
+            3720.4201498031616,
+            3723.901487350464
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 802.9485240379969,
+          "std": 1.0046120272105628,
+          "values": [
+            801.5410916805267,
+            803.4842562675476,
+            803.8202241659164
+          ]
+        },
+        "total_ms": {
+          "mean": 4522.986797054608,
+          "std": 4.290005553011943,
+          "values": [
+            4517.334273576736,
+            4523.904406070709,
+            4527.72171151638
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 45.366320402641605,
+          "std": 0.04050240546924941,
+          "values": [
+            45.31455099873426,
+            45.370977436623924,
+            45.41343277256663
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 9.792055171195086,
+          "std": 0.012251366185495173,
+          "values": [
+            9.774891361957643,
+            9.798588491067655,
+            9.802685660559957
+          ]
+        },
+        "ms_per_step": {
+          "mean": 55.158375573836686,
+          "std": 0.05231714089039095,
+          "values": [
+            55.089442360691905,
+            55.16956592769158,
+            55.21611843312659
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 36.0,
+          "std": 0.0,
+          "values": [
+            36,
+            36,
+            36
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 66.72113782388193,
+          "std": 0.07776133559490857,
+          "values": [
+            66.61689758300781,
+            66.74291462368436,
+            66.80360126495361
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 14.33709008605392,
+          "std": 0.022503382720772108,
+          "values": [
+            14.305919170379639,
+            14.35823286904229,
+            14.347118218739828
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.812495384388155,
+        "std": 4.440892098500626e-16,
+        "values": [
+          3.8124953843881544,
+          3.8124953843881544,
+          3.8124953843881544
+        ]
+      },
+      "verified_fraction": {
+        "mean": 1.0,
+        "std": 0.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 0.0,
+      "decode_cost_reduction_vs_raw_pct": -16.59099680124467,
+      "mismatched_output_requests_vs_baseline": 0
+    },
+    {
+      "concurrency": 256,
+      "variant": "raw",
+      "source": "decode_sweep_raw_256.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 256,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 256,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_raw_256.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 81.0,
+          "std": 0.0,
+          "values": [
+            81,
+            81,
+            81
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 3075.5165271759033,
+          "std": 1.522481728147641,
+          "values": [
+            3073.3864736557007,
+            3076.309377670288,
+            3076.853730201721
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 803.8454485734304,
+          "std": 0.7386281560950141,
+          "values": [
+            802.970719575882,
+            803.7883495092392,
+            804.77727663517
+          ]
+        },
+        "total_ms": {
+          "mean": 3879.361975749334,
+          "std": 2.2149906111401125,
+          "values": [
+            3876.3571932315826,
+            3880.0977271795273,
+            3881.631006836891
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 37.96933984167782,
+          "std": 0.01879607071787217,
+          "values": [
+            37.94304288463828,
+            37.979128119386274,
+            37.985848521008904
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 9.924017883622597,
+          "std": 0.009118866124629664,
+          "values": [
+            9.913218760196074,
+            9.923312956904187,
+            9.93552193376753
+          ]
+        },
+        "ms_per_step": {
+          "mean": 47.893357725300426,
+          "std": 0.027345563100495227,
+          "values": [
+            47.856261644834355,
+            47.90244107629046,
+            47.92137045477644
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 38.0,
+          "std": 0.0,
+          "values": [
+            38,
+            38,
+            38
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 52.22477059615286,
+          "std": 0.029280670366886488,
+          "values": [
+            52.192715996190124,
+            52.26350061517013,
+            52.21809517709833
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 13.83978073220504,
+          "std": 0.007491009025656278,
+          "values": [
+            13.832671165466309,
+            13.85013723373413,
+            13.83653379741468
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.639836192896985,
+        "std": 0.0,
+        "values": [
+          3.639836192896985,
+          3.639836192896985,
+          3.639836192896985
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.6401387922252146,
+        "std": 0.0,
+        "values": [
+          0.6401387922252146,
+          0.6401387922252146,
+          0.6401387922252146
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 14.230084017145616,
+      "decode_cost_reduction_vs_raw_pct": 0.0,
+      "mismatched_output_requests_vs_baseline": 19
+    },
+    {
+      "concurrency": 256,
+      "variant": "fitted",
+      "source": "decode_sweep_fitted_256.json",
+      "config": {
+        "mode": "adaptive",
+        "num_reqs": 256,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 256,
+        "gpu_util": 0.9,
+        "kv_cache_dtype": "fp8",
+        "repeat": 3,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/decode_sweep_fitted_256.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/short_prompts.jsonl",
+        "cost_diagnostics": false,
+        "decode_timing": true,
+        "fit_decode_only": true,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": "/data/workspace/chenpengfei/dspark_longbench/cost_fit_short.json",
+        "cost_grid_contexts": null
+      },
+      "decode": {
+        "steps": {
+          "mean": 81.0,
+          "std": 0.0,
+          "values": [
+            81,
+            81,
+            81
+          ]
+        },
+        "prefill_or_mixed_steps_excluded": {
+          "mean": 1.0,
+          "std": 0.0,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "no_forward_calls_excluded": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_only_steps": {
+          "mean": 0.0,
+          "std": 0.0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "forward_total_ms": {
+          "mean": 3107.5332816441855,
+          "std": 9.081901837593929,
+          "values": [
+            3094.860080718994,
+            3112.06325674057,
+            3115.676507472992
+          ]
+        },
+        "draft_total_ms": {
+          "mean": 801.2124265034994,
+          "std": 1.0920152777478822,
+          "values": [
+            802.7228178977966,
+            800.1783322095871,
+            800.7361294031143
+          ]
+        },
+        "total_ms": {
+          "mean": 3908.7457081476846,
+          "std": 8.074884835810513,
+          "values": [
+            3897.5828986167908,
+            3912.241588950157,
+            3916.4126368761063
+          ]
+        },
+        "forward_ms_per_step": {
+          "mean": 38.364608415360316,
+          "std": 0.11212224490856748,
+          "values": [
+            38.20814914467894,
+            38.4205340338342,
+            38.465142067567804
+          ]
+        },
+        "draft_ms_per_step": {
+          "mean": 9.891511438314806,
+          "std": 0.013481670095653422,
+          "values": [
+            9.910158245651811,
+            9.878744842093667,
+            9.885631227198942
+          ]
+        },
+        "ms_per_step": {
+          "mean": 48.25611985367512,
+          "std": 0.09968993624457595,
+          "values": [
+            48.11830739033075,
+            48.29927887592787,
+            48.350773294766746
+          ]
+        },
+        "full_batch_steps": {
+          "mean": 38.0,
+          "std": 0.0,
+          "values": [
+            38,
+            38,
+            38
+          ]
+        },
+        "full_batch_forward_ms": {
+          "mean": 53.68554449917977,
+          "std": 0.1422757545206407,
+          "values": [
+            53.484984146921256,
+            53.77185169019197,
+            53.79979766042609
+          ]
+        },
+        "full_batch_draft_ms": {
+          "mean": 13.914672826465809,
+          "std": 0.010096502579407973,
+          "values": [
+            13.900484260759855,
+            13.920380567249499,
+            13.923153651388068
+          ]
+        }
+      },
+      "acceptance_length": {
+        "mean": 3.689953521630318,
+        "std": 0.0,
+        "values": [
+          3.689953521630318,
+          3.689953521630318,
+          3.689953521630318
+        ]
+      },
+      "verified_fraction": {
+        "mean": 0.6693702436283774,
+        "std": 0.0,
+        "values": [
+          0.6693702436283774,
+          0.6693702436283774,
+          0.6693702436283774
+        ]
+      },
+      "decode_cost_reduction_vs_baseline_pct": 13.580430730129933,
+      "decode_cost_reduction_vs_raw_pct": -0.7574372430836362,
+      "mismatched_output_requests_vs_baseline": 12
+    }
+  ]
+}

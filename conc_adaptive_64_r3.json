@@ -1,0 +1,204 @@
+{
+  "mode": "adaptive",
+  "num_reqs": 64,
+  "max_seqs": 64,
+  "max_tokens": 200,
+  "kv_cache_dtype": "fp8",
+  "warmup": {
+    "seconds": 3.0222175121307373,
+    "requests": 64,
+    "generated_tokens": 12800,
+    "tokens_per_s": 4235.300718304583,
+    "steps": 3430,
+    "accepted": 9495,
+    "drafted": 24010,
+    "verified": 18000,
+    "mean_acceptance_length": 3.7682215743440235,
+    "draft_acceptance_rate": 0.39546022490628907,
+    "verified_fraction": 0.7496876301541024,
+    "trimmed_req_steps": 2126
+  },
+  "runs": [
+    {
+      "seconds": 1.3759264945983887,
+      "requests": 64,
+      "generated_tokens": 12800,
+      "tokens_per_s": 9302.822534670444,
+      "steps": 3412,
+      "accepted": 9499,
+      "drafted": 23884,
+      "verified": 17919,
+      "mean_acceptance_length": 3.783997655334115,
+      "draft_acceptance_rate": 0.39771395076201643,
+      "verified_fraction": 0.7502512142019763,
+      "trimmed_req_steps": 2100
+    },
+    {
+      "seconds": 1.3751976490020752,
+      "requests": 64,
+      "generated_tokens": 12800,
+      "tokens_per_s": 9307.75296866486,
+      "steps": 3412,
+      "accepted": 9499,
+      "drafted": 23884,
+      "verified": 17919,
+      "mean_acceptance_length": 3.783997655334115,
+      "draft_acceptance_rate": 0.39771395076201643,
+      "verified_fraction": 0.7502512142019763,
+      "trimmed_req_steps": 2100
+    },
+    {
+      "seconds": 1.3787553310394287,
+      "requests": 64,
+      "generated_tokens": 12800,
+      "tokens_per_s": 9283.735635930574,
+      "steps": 3412,
+      "accepted": 9499,
+      "drafted": 23884,
+      "verified": 17919,
+      "mean_acceptance_length": 3.783997655334115,
+      "draft_acceptance_rate": 0.39771395076201643,
+      "verified_fraction": 0.7502512142019763,
+      "trimmed_req_steps": 2100
+    }
+  ],
+  "aggregate": {
+    "seconds": {
+      "mean": 1.3766264915466309,
+      "std": 0.0015344428229574075,
+      "values": [
+        1.3759264945983887,
+        1.3751976490020752,
+        1.3787553310394287
+      ]
+    },
+    "tokens_per_s": {
+      "mean": 9298.103713088627,
+      "std": 10.357236624959992,
+      "values": [
+        9302.822534670444,
+        9307.75296866486,
+        9283.735635930574
+      ]
+    },
+    "mean_acceptance_length": {
+      "mean": 3.783997655334115,
+      "std": 0.0,
+      "values": [
+        3.783997655334115,
+        3.783997655334115,
+        3.783997655334115
+      ]
+    },
+    "draft_acceptance_rate": {
+      "mean": 0.39771395076201643,
+      "std": 0.0,
+      "values": [
+        0.39771395076201643,
+        0.39771395076201643,
+        0.39771395076201643
+      ]
+    },
+    "verified_fraction": {
+      "mean": 0.7502512142019763,
+      "std": 0.0,
+      "values": [
+        0.7502512142019763,
+        0.7502512142019763,
+        0.7502512142019763
+      ]
+    },
+    "steps": {
+      "mean": 3412.0,
+      "std": 0.0,
+      "values": [
+        3412,
+        3412,
+        3412
+      ]
+    },
+    "accepted": {
+      "mean": 9499.0,
+      "std": 0.0,
+      "values": [
+        9499,
+        9499,
+        9499
+      ]
+    },
+    "drafted": {
+      "mean": 23884.0,
+      "std": 0.0,
+      "values": [
+        23884,
+        23884,
+        23884
+      ]
+    },
+    "verified": {
+      "mean": 17919.0,
+      "std": 0.0,
+      "values": [
+        17919,
+        17919,
+        17919
+      ]
+    }
+  },
+  "measured": {
+    "seconds": 1.3787553310394287,
+    "requests": 64,
+    "generated_tokens": 12800,
+    "tokens_per_s": 9283.735635930574,
+    "steps": 3412,
+    "accepted": 9499,
+    "drafted": 23884,
+    "verified": 17919,
+    "mean_acceptance_length": 3.783997655334115,
+    "draft_acceptance_rate": 0.39771395076201643,
+    "verified_fraction": 0.7502512142019763,
+    "trimmed_req_steps": 2100
+  },
+  "budget": {
+    "calls": 210,
+    "active_calls": 210,
+    "scheduled_drafts_mean": 346.6,
+    "budget_mean": 260.8857142857143,
+    "budget_min": 13,
+    "budget_max": 448,
+    "binding_calls": 186,
+    "binding_fraction": 0.8857142857142857,
+    "verified_over_drafted": 0.7526996949962905,
+    "hist_budget": {
+      "13": 3,
+      "14": 3,
+      "21": 3,
+      "28": 3,
+      "39": 3,
+      "40": 6,
+      "41": 3,
+      "77": 3,
+      "83": 3,
+      "98": 3,
+      "109": 3,
+      "138": 3,
+      "161": 3,
+      "167": 3,
+      "209": 3,
+      "214": 3,
+      "216": 3,
+      "219": 6,
+      "222": 3,
+      "223": 3,
+      "266": 3,
+      "272": 3,
+      "320": 102,
+      "321": 9,
+      "322": 3,
+      "323": 6,
+      "325": 6,
+      "328": 3,
+      "448": 9
+    }
+  }
+}

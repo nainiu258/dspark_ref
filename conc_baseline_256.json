@@ -1,0 +1,35 @@
+{
+  "mode": "baseline",
+  "num_reqs": 256,
+  "max_seqs": 256,
+  "max_tokens": 200,
+  "kv_cache_dtype": "fp8",
+  "warmup": {
+    "seconds": 8.159302234649658,
+    "requests": 256,
+    "generated_tokens": 51200,
+    "tokens_per_s": 6275.046386022053,
+    "steps": 13333,
+    "accepted": 38276,
+    "drafted": 93331,
+    "verified": 93331,
+    "mean_acceptance_length": 3.8707717692942323,
+    "draft_acceptance_rate": 0.4101102527563189,
+    "verified_fraction": 1.0,
+    "trimmed_req_steps": 0
+  },
+  "measured": {
+    "seconds": 5.23948335647583,
+    "requests": 256,
+    "generated_tokens": 51200,
+    "tokens_per_s": 9771.955843073434,
+    "steps": 13541,
+    "accepted": 38084,
+    "drafted": 94787,
+    "verified": 94787,
+    "mean_acceptance_length": 3.8124953843881544,
+    "draft_acceptance_rate": 0.4017850549125935,
+    "verified_fraction": 1.0,
+    "trimmed_req_steps": 0
+  }
+}

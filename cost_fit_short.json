@@ -1,0 +1,64 @@
+{
+  "train_file": "cost_diag_default_269.json",
+  "heldout_file": "cost_context2700_269.json",
+  "features": [
+    "constant",
+    "target_tokens (graph-padded below capture limit)",
+    "sum_context_tokens / 1000"
+  ],
+  "wall_overhead_ms": 6.181570305702198,
+  "algorithm": "nonnegative least squares by enumerating active subsets",
+  "metrics": {
+    "full": {
+      "train_n": 24,
+      "train_mae_ms": 0.40014339434365237,
+      "heldout_mae_ms": 0.4077225313664316,
+      "old_table_heldout_mae_ms": 5.552344828476141
+    },
+    "non_full": {
+      "train_n": 58,
+      "train_mae_ms": 1.2421014720648405,
+      "heldout_mae_ms": 1.202661907875041,
+      "old_table_heldout_mae_ms": 5.352593106528123
+    }
+  },
+  "training_graph_limit": 512,
+  "training_capture_sizes_inferred_from_cost_table": [
+    1,
+    2,
+    4,
+    8,
+    10,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32,
+    40,
+    48,
+    56,
+    64,
+    80,
+    96,
+    112,
+    128,
+    160,
+    192,
+    224,
+    256,
+    320,
+    384,
+    512
+  ],
+  "full": [
+    5.593688694131117,
+    0.019502961144659055,
+    0.020067409325914897
+  ],
+  "non_full": [
+    4.120339600189744,
+    0.013830963762984372,
+    0.04057431680947993
+  ]
+}
