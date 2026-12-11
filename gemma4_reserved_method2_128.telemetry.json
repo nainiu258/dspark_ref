@@ -1,0 +1,32 @@
+{
+  "gpu": 3,
+  "child_pid": 1425386,
+  "exit_code": -15,
+  "foreign_observed": true,
+  "samples": [
+    {
+      "timestamp": 1796056745.092803,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056747.2755213,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056750.0089262,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056752.521308,
+      "pids": [
+        1425647
+      ],
+      "foreign_pids": [
+        1425647
+      ]
+    }
+  ]
+}

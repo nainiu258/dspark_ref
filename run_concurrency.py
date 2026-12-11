@@ -30,9 +30,90 @@ TIMING_CURRENT_BUDGET = None
 COST_GRID_SHAPE = None
 CALIBRATOR = None
 FUSED_CALIBRATION = False
+CALIBRATION_ENABLED = True
 FIT_CALIBRATION_MS = 0.0
+YIELD_SLACK = 0.0
+BUDGET_DIAGNOSTICS = False
+TAIL_FULL_REQUESTS = 0
+MIN_DRAFTS = 0
+RAW_DIAGNOSTIC_SLOTS = None
 CALIBRATION_EVENTS: list[tuple] = []
 CALIBRATION_LABELS: list[tuple] = []
+SURVIVAL_DIAGNOSTICS = False
+SURVIVAL_PROFILE = None
+SURVIVAL_OBSERVATIONS: list[tuple] = []
+DECODE_TARGET_TOKEN_CAP = None
+RECORD_GRAPH_PLAN = False
+GRAPH_PLAN: dict = {}
+
+
+def _install_graph_experiment(extra_full_token):
+    from vllm.config.compilation import CUDAGraphMode
+    from vllm.config.vllm import VllmConfig
+    from vllm.v1.worker.gpu.cudagraph_utils import CudaGraphManager
+    from vllm.v1.worker.gpu.model_runner import GPUModelRunner
+
+    if extra_full_token is not None:
+        sizes_orig = VllmConfig.get_varlen_decode_cudagraph_token_sizes
+
+        def token_sizes(self, decode_query_len):
+            sizes = sizes_orig(self, decode_query_len)
+            assert sizes and extra_full_token > sizes[-1]
+            assert extra_full_token <= min(
+                self.scheduler_config.max_num_batched_tokens,
+                self.scheduler_config.max_num_seqs * decode_query_len,
+            )
+            return [*sizes, extra_full_token]
+
+        VllmConfig.get_varlen_decode_cudagraph_token_sizes = token_sizes
+
+    dispatch_orig = CudaGraphManager.dispatch
+
+    def dispatch(self, *args, **kwargs):
+        desc = dispatch_orig(self, *args, **kwargs)
+        if self.varlen_decode:
+            self._experiment_desc = desc
+        return desc
+
+    CudaGraphManager.dispatch = dispatch
+    profile_orig = GPUModelRunner.profile_adaptive_verification
+
+    def snapshot(manager):
+        return {
+            "planned": {
+                mode.name: [
+                    dict(asdict(desc), cg_mode=desc.cg_mode.name) for desc in descs
+                ]
+                for mode, descs in manager._capture_descs.items()
+            },
+            "captured_full": [
+                dict(asdict(desc), cg_mode=desc.cg_mode.name)
+                for desc in manager.graphs
+                if desc.cg_mode == CUDAGraphMode.FULL
+            ],
+        }
+
+    def profile(self):
+        manager = self.cudagraph_manager
+        target = snapshot(manager)
+        full_sizes = sorted({desc["num_tokens"] for desc in target["captured_full"]})
+        assert full_sizes == manager.captured_token_counts()
+        if extra_full_token is not None:
+            original = sizes_orig(self.vllm_config, manager.decode_query_len)
+            assert full_sizes == [*original, extra_full_token]
+        GRAPH_PLAN.update(
+            target=target,
+            draft=snapshot(self.speculator.query_cudagraph_manager),
+            full_token_sizes=full_sizes,
+        )
+        profile_orig(self)
+        assert full_sizes == COST_CAPTURE_SIZES
+        GRAPH_PLAN["startup_cost_tables"] = {
+            "draft_ms": self.adaptive_verification.cost_tables[0].tolist(),
+            "verify_ms": self.adaptive_verification.cost_tables[1].tolist(),
+        }
+
+    GPUModelRunner.profile_adaptive_verification = profile
 
 
 def _install_cost_hooks(overhead_ms: float) -> None:
@@ -78,19 +159,55 @@ def _calibration_end(events):
 
 
 def _install_calibration_hooks(lr):
-    global CALIBRATOR
+    global CALIBRATOR, RAW_DIAGNOSTIC_SLOTS
     import run_gpu_calib as calibration
     import torch
 
+    import vllm.v1.worker.gpu.spec_decode.adaptive_verification as adaptive
     from vllm.v1.worker.gpu.spec_decode.adaptive_verification import (
         AdaptiveVerificationManager,
     )
 
+    assign_orig = adaptive.assign_draft_token_budget
+
+    def assign_budget(probs, mapping, caps, budget, survival):
+        if MIN_DRAFTS:
+            events = _calibration_start("admission")
+            result = calibration.assign_with_floor(
+                probs, mapping, caps, budget, survival, MIN_DRAFTS
+            )
+            _calibration_end(events)
+            return result
+        return assign_orig(probs, mapping, caps, budget, survival)
+
+    adaptive.assign_draft_token_budget = assign_budget
     CALIBRATOR = calibration
     calibration.LR = lr
+    calibration.SURVIVAL_CONFIG = SURVIVAL_PROFILE
+    calibration.SURVIVAL_ENABLED = SURVIVAL_PROFILE is not None
+    if BUDGET_DIAGNOSTICS:
+        add_orig = AdaptiveVerificationManager.add_request
+
+        def add_request(self, req_idx):
+            global RAW_DIAGNOSTIC_SLOTS
+            if RAW_DIAGNOSTIC_SLOTS is None:
+                RAW_DIAGNOSTIC_SLOTS = [
+                    np.ones(
+                        (self.req_states.max_num_reqs, self.num_speculative_steps),
+                        dtype=np.float32,
+                    )
+                    for _ in range(2)
+                ]
+            for slot in RAW_DIAGNOSTIC_SLOTS:
+                slot[req_idx] = 1.0
+            return add_orig(self, req_idx)
+
+        AdaptiveVerificationManager.add_request = add_request
     capacity_orig = AdaptiveVerificationManager.reallocate_drafts
 
     def reallocate_drafts(self, req_ids, idx_mapping):
+        if not CALIBRATION_ENABLED:
+            return capacity_orig(self, req_ids, idx_mapping)
         if FUSED_CALIBRATION:
             calibration.ensure_fused_state(
                 idx_mapping.device, self.req_states.max_num_reqs
@@ -98,6 +215,49 @@ def _install_calibration_hooks(lr):
         else:
             calibration._ensure_state(idx_mapping.device, self.req_states.max_num_reqs)
         out = capacity_orig(self, req_ids, idx_mapping)
+        if BUDGET_DIAGNOSTICS and BUDGETS and "raw_old_budget" in BUDGETS[-1]:
+            entry = BUDGETS[-1]
+            indices = idx_mapping.cpu().numpy()
+            raw_probs = calibration.RAW_BY_STATE.cpu().numpy()[indices]
+            cal_probs = self._confidence_probs.cpu().numpy()[indices]
+            scheduled_by_req = dict(
+                zip(entry["budget_req_ids"], entry["scheduled_per_req"], strict=True)
+            )
+            scheduled = np.array([scheduled_by_req[r] for r in req_ids])
+
+            def allocation(probs, budget, floor=0):
+                survival = np.cumprod(probs.astype(np.float32), axis=1)
+                valid = (
+                    np.arange(self.num_speculative_steps)[None, :] < scheduled[:, None]
+                )
+                survival = np.where(
+                    np.arange(self.num_speculative_steps)[None, :] < floor,
+                    np.inf,
+                    survival,
+                )
+                survival[~valid] = -1
+                order = np.argsort(-survival.ravel(), kind="stable")[:budget]
+                return np.bincount(
+                    order // self.num_speculative_steps, minlength=len(req_ids)
+                )
+
+            actual = self._batch_draft_capacity[: len(req_ids)].cpu().numpy()
+            expected = allocation(cal_probs, entry["budget"], MIN_DRAFTS)
+            assert np.array_equal(actual, expected)
+            raw_caps = allocation(raw_probs, entry["raw_old_budget"])
+            same_total_raw_caps = allocation(raw_probs, entry["budget"])
+            entry.update(
+                raw_current_caps=raw_caps.tolist(),
+                calibrated_current_caps=actual.tolist(),
+                same_total_raw_caps=same_total_raw_caps.tolist(),
+                changed_admission_at_same_budget=int(
+                    np.count_nonzero(same_total_raw_caps != actual)
+                ),
+                requests_receiving_less_than_raw=int(
+                    np.count_nonzero(actual < raw_caps)
+                ),
+                req_ids=list(req_ids),
+            )
         if FUSED_CALIBRATION:
             return out
         events = _calibration_start("capacity")
@@ -112,7 +272,7 @@ def _install_calibration_hooks(lr):
     record_orig = AdaptiveVerificationManager.record_confidences
 
     def record_confidences(self, confidence_probs, input_batch):
-        if calibration.BIAS is None:
+        if calibration.BIAS is None or not CALIBRATION_ENABLED:
             return record_orig(self, confidence_probs, input_batch)
         events = _calibration_start("publish")
         if FUSED_CALIBRATION:
@@ -125,7 +285,11 @@ def _install_calibration_hooks(lr):
             calibration.RAW_BY_STATE.index_copy_(0, idx, raw)
             calibration.CAL_BY_STATE.index_copy_(0, idx, cal)
         _calibration_end(events)
-        return record_orig(self, cal, input_batch)
+        write_idx = self._stale_idx
+        result = record_orig(self, cal, input_batch)
+        if BUDGET_DIAGNOSTICS:
+            RAW_DIAGNOSTIC_SLOTS[write_idx][:] = calibration.RAW_BY_STATE.cpu().numpy()
+        return result
 
     AdaptiveVerificationManager.record_confidences = record_confidences
 
@@ -200,10 +364,41 @@ def _install_timing_hooks() -> None:
         timing = TIMING_RUNNER.step_timing
         if (
             CALIBRATOR is not None
+            and CALIBRATION_ENABLED
             and CALIBRATOR.BIAS is not None
             and not kwargs.get("is_profile", False)
         ):
             a = propose_sig.bind(self, *args, **kwargs).arguments
+            if (
+                SURVIVAL_DIAGNOSTICS
+                and timing._collecting
+                and TIMING_CURRENT_BUDGET["pure_decode"]
+            ):
+                ib = a["input_batch"]
+                idx = ib.idx_mapping[: ib.num_reqs].long()
+                manager = TIMING_RUNNER.adaptive_verification
+                scheduled = ib.num_draft_tokens_per_req
+                SURVIVAL_OBSERVATIONS.append(
+                    (
+                        {
+                            "engine_step": STEP_COUNT["total"],
+                            "req_ids": list(ib.req_ids),
+                            "scheduled": scheduled.tolist()
+                            if scheduled is not None
+                            else [0] * ib.num_reqs,
+                            "stale_calibrated": manager._stale_confidences[
+                                manager._stale_idx
+                            ]
+                            .np[ib.idx_mapping_np]
+                            .tolist(),
+                        },
+                        CALIBRATOR.RAW_BY_STATE.index_select(0, idx),
+                        CALIBRATOR.CAL_BY_STATE.index_select(0, idx),
+                        a["num_sampled"][: ib.num_reqs].clone(),
+                        ib.cu_num_logits.diff().clone() - 1,
+                        manager._confidence_probs.index_select(0, idx),
+                    )
+                )
             if a.get("num_speculative_tokens"):
                 events = _calibration_start("update")
                 if FUSED_CALIBRATION:
@@ -291,6 +486,12 @@ def _install_step_counter() -> None:
                     num_target_tokens=ib.num_tokens,
                     full_cudagraph=self.step_timing._batch[0],
                 )
+                if RECORD_GRAPH_PLAN:
+                    desc = self.cudagraph_manager._experiment_desc
+                    TIMING_CURRENT_BUDGET.update(
+                        graph_mode=desc.cg_mode.name,
+                        padded_target_tokens=desc.num_tokens,
+                    )
         return out
 
     GPUModelRunner.execute_model = execute_model
@@ -325,7 +526,12 @@ def _install_budget_capture() -> None:
         survival = np.cumprod(stale.astype(np.float64), axis=1)
         steps = np.arange(self.num_speculative_steps)
         valid = steps[None, :] < scheduled[:, None]
-        scores = np.sort(survival[valid])[::-1]
+        if MIN_DRAFTS:
+            priority = np.where(steps[None, :] < MIN_DRAFTS, np.inf, survival)
+            order = np.argsort(-priority[valid], kind="stable")
+            scores = survival[valid][order]
+        else:
+            scores = np.sort(survival[valid])[::-1]
         non_draft = sum(num_tokens_per_req.values()) - int(scheduled.sum())
         context = self.req_states.num_computed_tokens_np[slots]
         original_budget = budget if COST_FIT is None else None
@@ -336,6 +542,18 @@ def _install_budget_capture() -> None:
                 len(scores),
                 max(0, self._max_total_logits - len(req_ids) * self.num_bonus_tokens),
             )
+            if DECODE_TARGET_TOKEN_CAP is not None:
+                pure_decode = bool(
+                    np.all(
+                        self.req_states.num_computed_prefill_tokens[slots]
+                        >= self.req_states.prefill_len.np[slots]
+                    )
+                )
+                if pure_decode:
+                    floor_tokens = int(np.minimum(scheduled, MIN_DRAFTS).sum())
+                    if non_draft + floor_tokens > DECODE_TARGET_TOKEN_CAP:
+                        raise ValueError("decode target cap cannot fit mandatory floor")
+                    maximum = min(maximum, DECODE_TARGET_TOKEN_CAP - non_draft)
             tokens = non_draft + np.arange(maximum + 1)
             limit = self._cudagraph_limit
             captures = np.asarray(COST_CAPTURE_SIZES, dtype=np.int32)
@@ -364,7 +582,14 @@ def _install_budget_capture() -> None:
                 + FIT_CALIBRATION_MS
                 + verify_ms
             )
-            budget = int(np.argmax(expected / np.maximum(costs, 1e-6)))
+            efficiency = expected / np.maximum(costs, 1e-6)
+            minimum_budget = int(np.minimum(scheduled, MIN_DRAFTS).sum())
+            efficiency[:minimum_budget] = -np.inf
+            optimal_budget = int(np.argmax(efficiency))
+            eligible = efficiency >= efficiency[optimal_budget] / (1 + YIELD_SLACK)
+            budget = int(np.flatnonzero(eligible)[-1])
+            if len(req_ids) <= TAIL_FULL_REQUESTS:
+                budget = maximum
             budget = get_tp_group().broadcast_object(budget, src=0)
             drafts_per_req = dict(zip(req_ids, map(int, scheduled), strict=True))
             non_drafts_per_req = {
@@ -392,6 +617,33 @@ def _install_budget_capture() -> None:
                 "exp_lost": exp_lost,
             }
         )
+        if RECORD_GRAPH_PLAN and COST_FIT is not None and scheduled.any():
+            BUDGETS[-1].update(
+                predicted_verify_ms=float(verify_ms[budget]),
+                predicted_padded_tokens=int(padded[budget]),
+                predicted_full=bool(graph[budget]),
+            )
+        if BUDGET_DIAGNOSTICS and COST_FIT is not None and scheduled.any():
+            raw = RAW_DIAGNOSTIC_SLOTS[self._stale_idx][slots]
+            raw_survival = np.cumprod(raw.astype(np.float64), axis=1)
+            raw_scores = np.sort(raw_survival[valid])[::-1][:maximum]
+            raw_expected = np.concatenate(
+                ([sampling_reqs], sampling_reqs + np.cumsum(raw_scores))
+            )
+            old_cost = self.cost_tables[0][len(req_ids)] + self.cost_tables[1][tokens]
+            BUDGETS[-1].update(
+                scheduled_per_req=scheduled.tolist(),
+                budget_req_ids=list(req_ids),
+                raw_old_budget=int(np.argmax(raw_expected / old_cost)),
+                raw_fit_budget=int(np.argmax(raw_expected / costs)),
+                cal_old_budget=int(np.argmax(expected / old_cost)),
+                cal_fit_optimal_budget=optimal_budget,
+                selected_expected_yield=float(expected[budget]),
+                optimal_expected_yield=float(expected[optimal_budget]),
+                efficiency_ratio=float(efficiency[budget] / efficiency[optimal_budget]),
+                raw_mean=float(raw.mean()),
+                calibrated_mean=float(stale.mean()),
+            )
         if COST_DIAGNOSTICS:
             context = self.req_states.num_computed_tokens_np[slots]
             draft_cost, verify_cost = self.cost_tables
@@ -425,6 +677,7 @@ def _run(llm, reqs, sp, collect=False):
     FORWARD_ONLY_TIMINGS.clear()
     CALIBRATION_EVENTS.clear()
     CALIBRATION_LABELS.clear()
+    SURVIVAL_OBSERVATIONS.clear()
     if FUSED_CALIBRATION and CALIBRATOR.HISTOGRAM is not None:
         CALIBRATOR.reset_fused_metrics()
     t0 = time.time()
@@ -492,6 +745,12 @@ def _run(llm, reqs, sp, collect=False):
         "draft_acceptance_rate": accepted / drafted if drafted else None,
         "verified_fraction": verified / drafted if drafted else None,
         "trimmed_req_steps": trimmed_steps,
+        "per_request_steps": [
+            len(o.outputs[0].spec_decode_metrics.per_step_accepted) for o in outs
+        ],
+        "max_request_steps": max(
+            len(o.outputs[0].spec_decode_metrics.per_step_accepted) for o in outs
+        ),
         "batch_steps": batch_steps,
         "decode_steps": decode_steps,
         "ms_per_batch_step": dt * 1000 / batch_steps if batch_steps else None,
@@ -511,6 +770,10 @@ def _run(llm, reqs, sp, collect=False):
     if DECODE_TIMING:
         decode = [row for row in DECODE_ROWS if row["pure_decode"]]
         assert decode
+        if DECODE_TARGET_TOKEN_CAP is not None:
+            assert all(
+                row["num_target_tokens"] <= DECODE_TARGET_TOKEN_CAP for row in decode
+            )
         forward = sum(row["forward_ms"] for row in decode)
         draft = sum(row["drafter_ms"] for row in decode)
         cal_time = sum(row["calibration_ms"] for row in decode)
@@ -541,10 +804,24 @@ def _run(llm, reqs, sp, collect=False):
             if full_batch
             else None,
         }
-    if FUSED_CALIBRATION and CALIBRATOR.HISTOGRAM is not None:
+    if CALIBRATION_ENABLED and FUSED_CALIBRATION and CALIBRATOR.HISTOGRAM is not None:
         stats["calibration"] = CALIBRATOR.summarize_fused()
     elif CALIBRATOR is not None and CALIBRATION_LABELS:
         stats["calibration"] = _summarize_calibration()
+    if SURVIVAL_DIAGNOSTICS:
+        serialized = []
+        for meta, raw, cal, num_sampled, cap, scored in SURVIVAL_OBSERVATIONS:
+            serialized.append(
+                dict(
+                    meta,
+                    raw_confidence=raw.cpu().tolist(),
+                    calibrated_confidence=cal.cpu().tolist(),
+                    scored_confidence=scored.cpu().tolist(),
+                    num_sampled=num_sampled.cpu().tolist(),
+                    verified=cap.cpu().tolist(),
+                )
+            )
+        stats["survival_observations"] = serialized
     outputs = [list(o.outputs[0].token_ids) for o in outs] if collect else None
     return stats, outputs
 
@@ -630,8 +907,14 @@ def _profile_cost_grid(contexts, max_seqs):
 def main():
     global COST_DIAGNOSTICS, COST_FIT, DECODE_TIMING
     global FUSED_CALIBRATION, FIT_CALIBRATION_MS
+    global YIELD_SLACK, BUDGET_DIAGNOSTICS, CALIBRATION_ENABLED
+    global TAIL_FULL_REQUESTS, MIN_DRAFTS, SURVIVAL_DIAGNOSTICS
+    global SURVIVAL_PROFILE, DECODE_TARGET_TOKEN_CAP, RECORD_GRAPH_PLAN
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["baseline", "adaptive"], required=True)
+    ap.add_argument("--model", default=TARGET)
+    ap.add_argument("--draft-model", default=DRAFT)
+    ap.add_argument("--language-model-only", action="store_true")
     ap.add_argument("--num-reqs", type=int, default=256)
     ap.add_argument("--max-tokens", type=int, default=200)
     ap.add_argument("--max-model-len", type=int, default=4096)
@@ -639,6 +922,7 @@ def main():
     ap.add_argument("--max-seqs", type=int, default=256)
     ap.add_argument("--gpu-util", type=float, default=0.9)
     ap.add_argument("--kv-cache-dtype", default="fp8")
+    ap.add_argument("--draft-kv-cache-dtype")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--out", required=True)
     ap.add_argument("--prompts", default=PROMPTS)
@@ -650,11 +934,34 @@ def main():
     ap.add_argument("--calibration-lr", type=float, default=0.05)
     ap.add_argument("--fused-calibration", action="store_true")
     ap.add_argument("--fit-calibration-ms", type=float, default=0.0)
+    ap.add_argument("--yield-slack", type=float, default=0.0)
+    ap.add_argument("--budget-diagnostics", action="store_true")
+    ap.add_argument("--survival-diagnostics", action="store_true")
+    ap.add_argument("--survival-profile")
+    ap.add_argument("--paired-policies")
+    ap.add_argument("--tail-full-requests", type=int, default=0)
+    ap.add_argument("--min-drafts", type=int, default=0)
     ap.add_argument("--profile-context-len", type=int)
     ap.add_argument("--cost-overhead-ms", type=float, default=0.0)
     ap.add_argument("--cost-fit")
     ap.add_argument("--cost-grid-contexts")
+    ap.add_argument("--decode-target-token-cap", type=int)
+    ap.add_argument("--extra-target-full-capture-token", type=int)
+    ap.add_argument("--record-graph-plan", action="store_true")
     args = ap.parse_args()
+    DECODE_TARGET_TOKEN_CAP = args.decode_target_token_cap
+    RECORD_GRAPH_PLAN = bool(
+        args.record_graph_plan or args.extra_target_full_capture_token is not None
+    )
+    if DECODE_TARGET_TOKEN_CAP is not None:
+        if DECODE_TARGET_TOKEN_CAP <= 0 or not (args.cost_fit and args.decode_timing):
+            ap.error("decode target cap requires positive cap, fitted cost and timing")
+        if args.paired_policies:
+            ap.error("decode target cap requires standalone fitted policy")
+    if RECORD_GRAPH_PLAN:
+        if not (args.mode == "adaptive" and args.decode_timing):
+            ap.error("graph experiment requires adaptive policy and timing")
+        _install_graph_experiment(args.extra_target_full_capture_token)
     if args.mode != "adaptive" and (
         args.cost_diagnostics
         or args.cost_overhead_ms
@@ -666,6 +973,43 @@ def main():
         ap.error("cost options require --mode adaptive")
     if not np.isfinite(args.cost_overhead_ms) or args.cost_overhead_ms < 0:
         ap.error("--cost-overhead-ms must be finite and nonnegative")
+    if args.survival_profile:
+        if not (args.online_calibration and args.fused_calibration):
+            ap.error("survival profile requires fused online calibration")
+        with open(args.survival_profile) as f:
+            SURVIVAL_PROFILE = json.load(f)
+        offsets = np.asarray(SURVIVAL_PROFILE["offset"])
+        scale = SURVIVAL_PROFILE["scale"]
+        if offsets.shape != (7,) or not np.isfinite(offsets).all():
+            ap.error("survival offsets must be seven finite numbers")
+        if not np.isfinite(scale) or scale <= 0:
+            ap.error("survival scale must be finite and positive")
+    SURVIVAL_DIAGNOSTICS = args.survival_diagnostics
+    if SURVIVAL_DIAGNOSTICS and not (args.online_calibration and args.decode_timing):
+        ap.error("survival diagnostics requires online calibration and decode timing")
+    MIN_DRAFTS = args.min_drafts
+    if not 0 <= MIN_DRAFTS <= 7:
+        ap.error("--min-drafts must be within [0, 7]")
+    if MIN_DRAFTS and not (args.cost_fit and args.online_calibration):
+        ap.error("--min-drafts requires calibrated fitted budget")
+    TAIL_FULL_REQUESTS = args.tail_full_requests
+    if TAIL_FULL_REQUESTS < 0:
+        ap.error("--tail-full-requests must be nonnegative")
+    YIELD_SLACK = args.yield_slack
+    BUDGET_DIAGNOSTICS = args.budget_diagnostics
+    if not np.isfinite(YIELD_SLACK) or not 0 <= YIELD_SLACK <= 0.1:
+        ap.error("--yield-slack must be finite and within [0, 0.1]")
+    if YIELD_SLACK and not args.cost_fit:
+        ap.error("--yield-slack requires --cost-fit")
+    if args.paired_policies and not (
+        args.online_calibration
+        and args.fused_calibration
+        and args.cost_fit
+        and args.decode_timing
+    ):
+        ap.error("paired policies requires fused calibration, fitted cost and timing")
+    if BUDGET_DIAGNOSTICS and not (args.online_calibration and args.cost_fit):
+        ap.error("budget diagnostics requires online calibration and fitted cost")
     FUSED_CALIBRATION = args.fused_calibration
     FIT_CALIBRATION_MS = args.fit_calibration_ms
     if FUSED_CALIBRATION and not args.online_calibration:
@@ -718,6 +1062,7 @@ def main():
         or args.cost_overhead_ms
         or COST_FIT is not None
         or grid_contexts
+        or RECORD_GRAPH_PLAN
     ):
         _install_cost_hooks(args.cost_overhead_ms)
     if DECODE_TIMING and not COST_DIAGNOSTICS:
@@ -744,7 +1089,8 @@ def main():
 
     _install_step_counter()
     llm = LLM(
-        model=TARGET,
+        model=args.model,
+        language_model_only=args.language_model_only,
         max_model_len=args.max_model_len,
         max_num_batched_tokens=args.max_batched_tokens,
         max_num_seqs=args.max_seqs,
@@ -752,7 +1098,8 @@ def main():
         kv_cache_dtype=args.kv_cache_dtype,
         per_request_spec_decode_metrics="detailed",
         speculative_config={
-            "model": DRAFT,
+            "model": args.draft_model,
+            "kv_cache_dtype": args.draft_kv_cache_dtype,
             "method": "dspark",
             "num_speculative_tokens": 7,
             "enable_adaptive_verification": args.mode == "adaptive",
@@ -762,6 +1109,84 @@ def main():
         _profile_cost_grid(grid_contexts, args.max_seqs) if grid_contexts else []
     )
     sp = SamplingParams(temperature=0.0, max_tokens=args.max_tokens, ignore_eos=True)
+
+    if args.paired_policies:
+        import torch
+
+        policies = args.paired_policies.split(",")
+        if any(policy not in ("raw", "zero", "yield", "cap512") for policy in policies):
+            ap.error("paired policies must be raw,zero,yield,cap512")
+        configured_fit = COST_FIT
+        configured_slack = YIELD_SLACK
+        configured_tail = TAIL_FULL_REQUESTS
+        configured_floor = MIN_DRAFTS
+        paired_results = []
+        for policy in policies:
+            step_policy = policy in ("yield", "cap512")
+            DECODE_TARGET_TOKEN_CAP = 512 if policy == "cap512" else None
+            CALIBRATION_ENABLED = policy != "raw"
+            CALIBRATOR.SURVIVAL_ENABLED = SURVIVAL_PROFILE is not None and step_policy
+            COST_FIT = configured_fit if CALIBRATION_ENABLED else None
+            YIELD_SLACK = configured_slack if step_policy else 0.0
+            TAIL_FULL_REQUESTS = configured_tail if step_policy else 0
+            MIN_DRAFTS = configured_floor if step_policy else 0
+            if CALIBRATOR.BIAS is not None:
+                with torch.inference_mode():
+                    for tensor in (
+                        CALIBRATOR.BIAS,
+                        CALIBRATOR.SUM_DELTA,
+                        CALIBRATOR.SUM_CAL_DIFF,
+                        CALIBRATOR.SUM_COUNT,
+                    ):
+                        tensor.zero_()
+            warm, _ = _run(llm, reqs, sp)
+            pair_runs = []
+            pair_rows = []
+            outputs = None
+            for i in range(args.repeat):
+                BUDGETS.clear()
+                run, tokens = _run(llm, reqs, sp, collect=(i == 0))
+                pair_runs.append(run)
+                pair_rows.extend(dict(row, run=i) for row in DECODE_ROWS)
+                if tokens is not None:
+                    outputs = tokens
+            paired_results.append(
+                {
+                    "policy": policy,
+                    "decode_target_token_cap": DECODE_TARGET_TOKEN_CAP,
+                    "yield_slack": YIELD_SLACK,
+                    "tail_full_requests": TAIL_FULL_REQUESTS,
+                    "min_drafts": MIN_DRAFTS,
+                    "survival_corrected": CALIBRATOR.SURVIVAL_ENABLED,
+                    "calibration_enabled": CALIBRATION_ENABLED,
+                    "warmup": warm,
+                    "runs": pair_runs,
+                    "decode_step_timings": pair_rows,
+                    "measured_outputs": outputs,
+                }
+            )
+            print(
+                "paired",
+                policy,
+                {
+                    key: float(np.mean([r["decode_timing"][key] for r in pair_runs]))
+                    for key in ("steps", "forward_total_ms", "total_ms")
+                },
+                flush=True,
+            )
+        with open(args.out, "w") as f:
+            json.dump(
+                {
+                    "config": vars(args),
+                    "cost_fit": configured_fit,
+                    "paired_results": paired_results,
+                    "graph_plan": GRAPH_PLAN,
+                    "survival_profile": SURVIVAL_PROFILE,
+                },
+                f,
+                indent=2,
+            )
+        return
 
     warm, _ = _run(llm, reqs, sp)
     print(
@@ -843,8 +1268,10 @@ def main():
         "config": vars(args),
         "cost_fit": COST_FIT,
         "confidence_mode": "online_calibrated" if args.online_calibration else "raw",
+        "survival_profile": SURVIVAL_PROFILE,
         "batch_invariant": os.getenv("VLLM_BATCH_INVARIANT", "0") == "1",
         "cost_capture_sizes": COST_CAPTURE_SIZES,
+        "graph_plan": GRAPH_PLAN,
         "cost_grid": cost_grid,
         "mode": args.mode,
         "profile_context_len": args.profile_context_len,
@@ -859,6 +1286,7 @@ def main():
         "aggregate": agg,
         "decode_aggregate": decode_agg,
         "decode_step_timings": all_decode_rows,
+        "budget_diagnostic_steps": all_budgets if BUDGET_DIAGNOSTICS else [],
         "measured": measured,
         "measured_outputs": measured_outputs,
     }

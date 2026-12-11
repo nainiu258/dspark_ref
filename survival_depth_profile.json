@@ -1,0 +1,27 @@
+{
+  "method": "shared logit temperature plus per-depth intercept; cumulative minimum",
+  "scale": 1.4,
+  "offset": [
+    -0.49236611794529583,
+    -0.17786328893506376,
+    0.06266245393271053,
+    0.19677721245565483,
+    0.3871304720746602,
+    0.5765231737077565,
+    0.6307946928182977
+  ],
+  "formula": "S_new[j]=cummin(sigmoid(scale*logit(S_cal[j])+offset[j])); exact zero/one unchanged; output q[j]=S_new[j]/S_new[j-1]",
+  "train_source": "survival_diag_full_128.json",
+  "train_runs": [
+    0
+  ],
+  "fit": "For shared scale grid [1,1.1,1.2,1.3,1.4,1.5,1.6,1.8,2], fit each offset by matching full-verification mean prefix labels; choose minimum training Brier after monotone projection",
+  "validation_runs": [
+    1,
+    2
+  ],
+  "validation_source64": "survival_diag_full_64.json",
+  "runtime": "Fixed scale and offsets on online bias-calibrated survival; original conditional bias update unchanged",
+  "constraints": "[0,1], nonincreasing across depth, no artificial mass for zero survival",
+  "limitations": "same prompt family and correlated repeats; not an independent held-out benchmark"
+}

@@ -1,0 +1,42 @@
+{
+  "gpu": 3,
+  "child_pid": 1098287,
+  "exit_code": -15,
+  "foreign_observed": true,
+  "samples": [
+    {
+      "timestamp": 1796012543.847407,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796012546.6001546,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796012549.6669893,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796012553.5143683,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796012556.153724,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796012559.2666166,
+      "pids": [
+        1097984
+      ],
+      "foreign_pids": [
+        1097984
+      ]
+    }
+  ]
+}

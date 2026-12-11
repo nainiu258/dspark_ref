@@ -1,0 +1,13 @@
+W1130 12:19:25.557000 1077946 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1130 12:19:25.558000 1077946 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1130 12:19:25.559000 1077946 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+mode=adaptive requests=128 unique_prompts=120 max_seqs=128 kv=fp8
+(MainProcess pid=1077946) INFO 11-30 12:19:34 [startup.py:96] non-default args: {'kv_cache_dtype': 'fp8', 'max_model_len': 4096, 'gpu_memory_utilization': 0.8, 'max_num_batched_tokens': 8192, 'max_num_seqs': 128, 'disable_log_stats': True, 'language_model_only': True, 'speculative_config': {'model': '/data/hf_models/dspark_gemma4_12b_block7', 'kv_cache_dtype': 'bfloat16', 'method': 'dspark', 'num_speculative_tokens': 7, 'enable_adaptive_verification': True}, 'per_request_spec_decode_metrics': 'detailed', 'model': '/data/hf_models/gemma-4-12B-it'}
+(MainProcess pid=1077946) WARNING 11-30 12:19:34 [arg_utils.py:2033] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+(MainProcess pid=1077946) INFO 11-30 12:19:34 [model.py:766] Resolved architecture: Gemma4UnifiedForConditionalGeneration
+(MainProcess pid=1077946) INFO 11-30 12:19:34 [model.py:2308] Using max model len 4096
+(MainProcess pid=1077946) INFO 11-30 12:19:37 [model.py:1004] All limits of multimodal modalities supported by the model are set to 0, running in text-only mode.
+(MainProcess pid=1077946) INFO 11-30 12:19:37 [model.py:1061] Disabled mm_prefix attention mode because multimodal inputs are configuration-disabled. Attention backends without mm_prefix support may now be selected.
+(MainProcess pid=1077946) INFO 11-30 12:19:37 [cache.py:524] Using fp8 data type to store kv cache. It reduces the GPU memory footprint and boosts the performance. Meanwhile, it may cause accuracy drop without a proper scaling factor
+(MainProcess pid=1077946) INFO 11-30 12:19:37 [model.py:766] Resolved architecture: Gemma4DSparkModel
+(MainProcess pid=1077946) INFO 11-30 12:19:37 [model.py:2308] Using max model len 262144

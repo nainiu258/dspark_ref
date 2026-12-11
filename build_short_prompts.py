@@ -1,5 +1,6 @@
 """Build short, distinct LongBench-v2 prompts for high-concurrency tests."""
 
+import argparse
 import json
 
 from transformers import AutoTokenizer
@@ -44,8 +45,13 @@ def build(tok, text, target):
 
 
 def main():
-    tok = AutoTokenizer.from_pretrained("/data/hf_models/Qwen3-8B")
-    rows = [json.loads(line) for line in open(SRC)]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default="/data/hf_models/Qwen3-8B")
+    parser.add_argument("--out", default=OUT)
+    args = parser.parse_args()
+    tok = AutoTokenizer.from_pretrained(args.model)
+    with open(SRC) as source:
+        rows = [json.loads(line) for line in source]
     out = []
     for r in rows:
         for target in TARGETS:
@@ -60,11 +66,14 @@ def main():
                     "prompt_token_ids": ids,
                 }
             )
-    with open(OUT, "w") as f:
+    with open(args.out, "w") as f:
         for r in out:
             f.write(json.dumps(r) + "\n")
     lens = [r["prompt_tokens"] for r in out]
-    print(f"wrote {len(out)} prompts, tokens {min(lens)}..{max(lens)}, mean {sum(lens) / len(lens):.0f}")
+    print(
+        f"wrote {len(out)} prompts, tokens {min(lens)}..{max(lens)}, "
+        f"mean {sum(lens) / len(lens):.0f}"
+    )
 
 
 if __name__ == "__main__":

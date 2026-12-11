@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-30",
+  "compiler": "Tectonic0.17.0, local compilation; no document upload",
+  "pdf_pages": 8,
+  "a4_and_embedded_fonts": true,
+  "overfull_boxes": 0,
+  "undefined_references_or_citations": 0,
+  "bibtex_errors": 0,
+  "verified_reference_count": 7,
+  "primary_numeric_values_present": true,
+  "validated_primary_measurements": 70,
+  "source_data_means_match_summary": true,
+  "mode": "official ACL review",
+  "pages": [
+    {
+      "page": 1,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 604
+    },
+    {
+      "page": 2,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 703
+    },
+    {
+      "page": 3,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 770
+    },
+    {
+      "page": 4,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 773
+    },
+    {
+      "page": 5,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 648
+    },
+    {
+      "page": 6,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 626
+    },
+    {
+      "page": 7,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 719
+    },
+    {
+      "page": 8,
+      "a4": true,
+      "all_fonts_embedded": true,
+      "word_count": 423
+    }
+  ],
+  "remaining_warnings": "Non-fatal underfull paragraph boxes and invalid UTF-8 in external lineno.sty comment; no replacement characters in PDF text.",
+  "sha256": {
+    "main.tex": "96496b1d8f782d809f8462ecedf586687eb5cb0d14fcb38ca1551ef151743172",
+    "main.pdf": "e708fb0962334296650ed27bad43609c5657da836884bb5ff89e329edcd7082e",
+    "data_tables.tex": "af7b40cb1d323afbf8663aaa71af0611c1f0a46c10d79e2e4a30da690f386aa1",
+    "references.bib": "69f4295e5e4dee60201996d354c5e90623eb419eddbb400d37b03135acbe53f8",
+    "build_tables.py": "6ffdca63af10a3f8da60b7201ce72820af2cbe688f3619e5d8b7696ca1cdf74f",
+    "acl.sty": "19dfeddc2c0e448f3926a0bef048a9db3f3611b46265b760caabd7ada4f361de",
+    "acl_natbib.bst": "6fbb306202290f4b68e74ac1460a8b27398500cb6dfeb4492e74c457eae7cd1e"
+  },
+  "official_template_sources": {
+    "acl.sty": "https://raw.githubusercontent.com/acl-org/acl-style-files/master/acl.sty",
+    "acl_natbib.bst": "https://raw.githubusercontent.com/acl-org/acl-style-files/master/acl_natbib.bst"
+  },
+  "template_note": "Downloaded official files were used without modifications. A later optional fresh network comparison timed out; local template SHA256 values are recorded.",
+  "visual_inspection": "Rendered first page, primary cost chart/table page, and appendix checked; final document has no overfull boxes.",
+  "build_tables_lint": "ruff check and format passed",
+  "gemma4_negative_result_added": true,
+  "build_date": "2026-12-10"
+}

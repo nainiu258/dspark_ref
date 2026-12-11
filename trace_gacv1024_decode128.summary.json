@@ -1,0 +1,57 @@
+{
+  "trace": "trace_gacv1024_decode128.json",
+  "compressed_trace": "trace_gacv1024_decode128.json.gz",
+  "trace_size_bytes": 11579654,
+  "compressed_size_bytes": 593140,
+  "sha256": "a4124747e84e1cc772e61d326fed135e61f9ff16f9326bc2324266e3d11ddbf4",
+  "events": 31089,
+  "cuda_kernels": 6066,
+  "cpu_decode_steps": 10,
+  "target_graph_tokens": [
+    1024,
+    1024,
+    512,
+    512,
+    512,
+    512,
+    512,
+    512,
+    512,
+    512
+  ],
+  "pure_decode": true,
+  "gpu": "H100 GPU3",
+  "includes": [
+    "target forward",
+    "target sampling",
+    "draft proposal",
+    "fused calibration update/publish",
+    "admission",
+    "CPU budget",
+    "inter-step scheduling",
+    "annotated final synchronize"
+  ],
+  "excludes": [
+    "model initialization",
+    "graph capture",
+    "warmup generation",
+    "prefill/mixed batches"
+  ],
+  "timing_note": "Instrumented trace, not a throughput benchmark; CPU ranges, GPU ranges and sums overlap. Final flush is profiler boundary, not normal per-step sync.",
+  "perfetto": {
+    "version": "v59.1",
+    "successfully_imported": true,
+    "cpu_decode_steps": 10,
+    "cuda_kernels": 6066,
+    "flow_links": 6738,
+    "full1024_replays": 2,
+    "full512_replays": 8,
+    "health_warning": {
+      "name": "slice_spill_overlapping_complete_event",
+      "count": 1664,
+      "effect": "Perfetto moves overlapping complete events to overflow tracks; importer states no data is lost."
+    },
+    "report": "trace_gacv1024_decode128.perfetto.txt",
+    "viewer": "https://ui.perfetto.dev"
+  }
+}

@@ -1,0 +1,1627 @@
+Graph-Aware Online Calibration for Cost-Efﬁcient Speculative Decoding
+Anonymous ACL submission
+Abstract
+001
+Conﬁdence-scheduled speculative decoding
+002
+avoids low-return target veriﬁcation, but its
+003
+realized efﬁciency depends jointly on prob-
+004
+ability estimation, veriﬁcation cost, and ex-
+005
+ecution shape.
+We study these interactions
+006
+in DSpark and implement graph-aware cali-
+007
+brated veriﬁcation (GACV): online position-
+008
+wise bias correction, an empirical token/KV
+009
+cost model, inexpensive GPU calibration ker-
+010
+nels, and a completion-oriented budget pol-
+011
+icy.
+Our selected conﬁguration,
+GACV-
+012
+1024, adds exactly one 1024-token FULL
+013
+CUDA graph to the existing capture grid
+014
+rather than restricting all decode veriﬁcation
+015
+to 512 tokens.
+In a Qwen3-8B/H100 case
+016
+study with 128 requests, two independent ini-
+017
+tializations per conﬁguration yield a 0.505%
+018
+decode-equivalent rate advantage over a 512-
+019
+token cap. A further 40-measurement same-
+020
+engine comparison reduces this advantage to
+021
+0.152%, despite fewer decoding steps.
+The
+022
+larger graph increases total capture memory
+023
+by approximately 0.75 GiB. Supporting exper-
+024
+iments show that kernel fusion reduces mea-
+025
+sured calibration overhead by 95.0%, while
+026
+more accurate conﬁdence or cost estimates
+027
+alone do not guarantee faster decoding. We
+028
+present a reproducible, narrowly scoped sys-
+029
+tems analysis, not an end-to-end serving or
+030
+quality-equivalent speedup claim.
+031
+1
+Introduction
+032
+Autoregressive language models repeatedly exe-
+033
+cute a target network to generate successive to-
+034
+kens. Speculative decoding amortizes this work by
+035
+proposing candidates with a cheaper draft model
+036
+and verifying a preﬁx with the target (Leviathan
+037
+et al., 2023; Chen et al., 2023). Longer proposals
+038
+are useful only when their expected accepted out-
+039
+put compensates for their drafting and veriﬁcation
+040
+cost. Under concurrent execution, the value of an
+041
+additional veriﬁed token also depends on the re-
+042
+quest count, accumulated key/value (KV) context,
+043
+and the engine’s execution regime.
+044
+DSpark couples a parallel draft backbone with
+045
+a lightweight sequential head and conﬁdence-
+046
+scheduled veriﬁcation (Cheng et al., 2026).
+Its
+047
+conditional conﬁdence estimates determine preﬁx
+048
+survival, and an engine-speciﬁc cost proﬁle guides
+049
+veriﬁcation allocation.
+This design already ad-
+050
+dresses load-aware veriﬁcation and conﬁdence cal-
+051
+ibration. Our work does not introduce these ideas
+052
+anew.
+Instead, we investigate a practical ques-
+053
+tion: how should online corrections, empirical
+054
+cost modeling, and CUDA-graph boundaries be
+055
+combined without spending their savings on imple-
+056
+mentation overhead or additional decode steps?
+057
+Three effects complicate this question.
+First,
+058
+calibrating each position does not ensure that cu-
+059
+mulative preﬁx-survival estimates are calibrated.
+060
+Second, a budget maximizing expected tokens per
+061
+unit cost need not minimize the number of engine
+062
+iterations: changing request-wise allocation can
+063
+slow the last request. Third, reducing the num-
+064
+ber of iterations can increase cumulative GPU cost
+065
+when larger veriﬁcation batches fall outside cap-
+066
+tured FULL graphs.
+Thus, veriﬁcation volume,
+067
+iteration count, and total decode cost are distinct
+068
+quantities.
+069
+We implement graph-aware calibrated veriﬁca-
+070
+tion (GACV) as experimental runtime extensions
+071
+to a local vLLM checkout. The selected conﬁgu-
+072
+ration, GACV-1024, combines fused online cali-
+073
+bration and a ﬁtted veriﬁcation cost model with a
+074
+minimum-preﬁx/low-concurrency completion pol-
+075
+icy and exactly one additional 1024-token target
+076
+FULL graph. The alternative, Cap512, uses the
+077
+same completion policy but restricts pure-decode
+078
+target tokens to 512. We compare them against the
+079
+completion policy without either intervention.
+080
+Our contributions are deliberately scoped:
+081
+• An
+implementation
+that
+couples
+online
+082
+1
+
+conditional-conﬁdence correction with em-
+083
+pirical target token/KV costs, while reducing
+084
+measured calibration overhead from 0.423 to
+085
+0.021 ms per step in a matched 64-request im-
+086
+plementation comparison.
+087
+• A controlled study of capping veriﬁcation ver-
+088
+sus adding one larger FULL graph, including
+089
+actual capture-plan checks, cumulative cost
+090
+decomposition, and same-engine replication.
+091
+• An analysis separating conditional conﬁ-
+092
+dence, preﬁx survival, completed-request iter-
+093
+ations, and GPU decode cost. The graph ex-
+094
+tension’s small measured advantage and ad-
+095
+ditional memory cost are reported rather than
+096
+obscured by a broad speedup claim.
+097
+2
+Background and Problem Deﬁnition
+098
+At step t, let Rt requests be active, each with up to
+099
+K = 7 draft candidates. Let cr,j estimate the prob-
+100
+ability of accepting draft position j, conditional on
+101
+accepting its preceding preﬁx. Predicted survival
+102
+is
+103
+Sr,j =
+jY
+i=1
+cr,i,
+Sr,0 = 1.
+(1)
+104
+This is a chain-rule construction using estimated
+105
+conditional probabilities, not an assumption that
+106
+draft positions are independent. If ℓr candidates
+107
+are veriﬁed, predicted output, including one cor-
+108
+rection or bonus token, is
+109
+bY (ℓ) =
+Rt
+X
+r=1
+
+1 +
+ℓr
+X
+j=1
+Sr,j
+
+.
+(2)
+110
+For a pure-decode batch, the target token count is
+111
+B = Rt + P
+r ℓr. The real implementation sep-
+112
+arately tracks mandatory non-draft tokens, rather
+113
+than assuming this identity for preﬁll or mixed
+114
+batches.
+115
+In the idealized speculative-sampling algorithm,
+116
+target veriﬁcation preserves the target distribution
+117
+(Leviathan et al., 2023; Chen et al., 2023). Our ex-
+118
+tensions change admission and calibration, not the
+119
+veriﬁer’s acceptance rule or target weights. Nev-
+120
+ertheless, differing execution shapes can change
+121
+ﬂoating-point results and greedy output trajecto-
+122
+ries.
+We therefore distinguish this algorithmic
+123
+property from an empirically established quality-
+124
+equivalence claim; the latter is not established by
+125
+our default FP8 measurements.
+126
+We minimize cumulative measured decode cost,
+127
+not iterations alone. If a policy executes T steps
+128
+with costs Ct, then Cdecode = PT
+t=1 Ct. A smaller
+129
+T need not imply a smaller sum. DSpark still gen-
+130
+erates its full seven-position proposal after target
+131
+admission is reduced; pruning saves target work,
+132
+but does not proportionally shrink the draft back-
+133
+bone.
+134
+3
+Graph-Aware Calibrated Veriﬁcation
+135
+3.1
+Online Conditional Bias Correction
+136
+Let Ar be the number of accepted drafts and ℓr
+137
+the veriﬁed preﬁx length. The conditional training
+138
+observations are accepted positions j ≤Ar and,
+139
+when Ar < ℓr, the ﬁrst rejection at j = Ar + 1.
+140
+The former have label one and the latter label zero.
+141
+Positions after rejection are not treated as addi-
+142
+tional conditional failures, because their condition-
+143
+ing preﬁx was not reached. If all ℓr admitted candi-
+144
+dates are accepted, unveriﬁed sufﬁx positions are
+145
+censored rather than labeled zero.
+146
+For each depth j, we maintain a cumulative
+147
+residual sum Dj, observation count Nj, and bias
+148
+bj. For newly observed labels y with raw conﬁ-
+149
+dence c,
+150
+Dj ←Dj +
+X
+Oj
+(c −y),
+Nj ←Nj + |Oj|,
+(3)
+151
+bj ←bj + η
+Dj
+Nj
+−bj
+
+,
+(4)
+152
+ecr,j = clip(cr,j −bj, 0, 1),
+(5)
+153
+where η = 0.05, and the update is skipped un-
+154
+til Nj
+>
+0.
+Bias and accumulators start at
+155
+zero. This inexpensive offset estimator is not a
+156
+temperature-scaled classiﬁer or a formal online
+157
+regret-minimizing learner. It accumulates history
+158
+throughout warmup and measured repeats; conse-
+159
+quently, it may respond slowly to a nonstation-
+160
+ary trafﬁc shift.
+We make no convergence or
+161
+distribution-shift robustness claim.
+162
+Calibration uses the veriﬁer outcome before the
+163
+next proposal.
+Budget planning retains the en-
+164
+gine’s delayed CPU conﬁdence path to avoid in-
+165
+troducing a per-step device synchronization, while
+166
+request-wise admission uses the current calibrated
+167
+proposal scores. Delayed budget probabilities and
+168
+current proposal probabilities are therefore not in-
+169
+terchangeable in diagnostic evaluation.
+170
+2
+
+3.2
+Empirical Veriﬁcation Costs
+171
+Let V be the sum of active requests’ computed
+172
+context lengths, divided by 1000. For captured
+173
+FULL execution, let P(B) be the smallest com-
+174
+patible captured token bucket covering B. We es-
+175
+timate target veriﬁcation cost by
+176
+bCv(B, V ) =
+(
+αF + βF P(B) + γF V,
+FULL,
+αN + βNB + γNV,
+non-FULL.
+(6)
+177
+The non-FULL designation need not mean that no
+178
+portion of the model uses graphs. We verify the
+179
+actual runtime mode rather than inferring it solely
+180
+from the scheduled token count.
+181
+Nonnegative coefﬁcients are ﬁtted once from
+182
+existing measured traces and remain ﬁxed online.
+183
+Separating token work from total KV context ad-
+184
+dresses a confound in a one-dimensional token-
+185
+cost table: two batches with the same token count
+186
+can have different request counts and total context.
+187
+The objective includes a startup-proﬁled draft cost
+188
+bCdraft(Rt) and a small calibration allowance:
+189
+F(B) =
+bY (B)
+bCv(B, V ) + bCdraft(Rt) + 0.02
+.
+(7)
+190
+All costs in this expression are milliseconds. The
+191
+0.02-ms allowance approximates fused calibra-
+192
+tion; it is not a substitute for counting the full mea-
+193
+sured calibration and additional admission over-
+194
+head in evaluation. No wall-time residual is in-
+195
+cluded.
+196
+For a ﬁxed feasible budget, we prioritize draft
+197
+preﬁx extensions by calibrated survival. The com-
+198
+pletion policy ﬁrst reserves min(2, Kr) available
+199
+candidates per request, then ranks the remaining
+200
+extensions. Preﬁx-consistent allocation and stable
+201
+ties are retained. This ﬂoor avoids repeatedly ad-
+202
+vancing some requests by only the mandatory tar-
+203
+get token, but it is a heuristic rather than a guaran-
+204
+tee of fewer batch iterations.
+205
+3.3
+Completion-Oriented Budget Selection
+206
+Let B∗maximize Equation 7 over feasible candi-
+207
+date budgets. Rather than always choosing B∗, the
+208
+completion policy selects the largest feasible bud-
+209
+get satisfying
+210
+F(B) ≥F(B∗)
+1 + δ ,
+δ = 0.01.
+(8)
+211
+Since predicted yield increases with admitted pre-
+212
+ﬁx length, this chooses more predicted progress
+213
+when estimated efﬁciency is nearly tied. When
+214
+at most 32 requests remain active, the policy ver-
+215
+iﬁes all available candidates, subject to any hard
+216
+cap and existing logits-buffer constraints. These
+217
+choices favor completion, but can increase veriﬁ-
+218
+cation work.
+219
+The alternative Cap512 restricts total target to-
+220
+kens, including mandatory non-draft tokens, to
+221
+512 before budget optimization. The tail rule can-
+222
+not bypass this bound. A cap that cannot ﬁt the
+223
+reserved ﬂoor is rejected explicitly.
+Preﬁll and
+224
+mixed steps are not truncated by this decode-only
+225
+control. With 128 requests, one mandatory token
+226
+and two reserved drafts require 384 tokens, leav-
+227
+ing 128 additional slots under Cap512.
+228
+3.4
+A Single Larger FULL Graph
+229
+The original target capture grid contains 28 FULL
+230
+token buckets with a maximum of 512. GACV-
+231
+1024 retains them and adds only a 1024-token
+232
+bucket. It does not add 640, 768, or 896 buckets,
+233
+and it leaves the piecewise and draft capture plans
+234
+unchanged. A pure-decode batch with 513–1024
+235
+target tokens is consequently priced and executed
+236
+with 1024-token padding, if otherwise compatible.
+237
+The graph extension is implemented by a
+238
+scoped runtime hook on the adaptive target token
+239
+grid, installed before model initialization. The ex-
+240
+periment records planned and captured descriptors
+241
+and checks that the target FULL count changes
+242
+from 28 to 29. Dispatch records also conﬁrm that
+243
+the larger admitted batches replay FULL graphs.
+244
+The ﬁtted coefﬁcients were trained with FULL
+245
+coverage at or below 512; applying them at 1024
+246
+is explicitly an extrapolation, not a newly ﬁtted
+247
+model.
+248
+Ending a batch does not disable FULL execu-
+249
+tion. In particular, 32 requests with all seven drafts
+250
+require at most 32 × 8 = 256 target tokens. With
+251
+64 requests, even full veriﬁcation reaches only 512.
+252
+The boundary is determined by capture compati-
+253
+bility, not by whether a step is one of the last itera-
+254
+tions.
+255
+3.5
+Low-Overhead Implementation
+256
+The initial online calibration implementation
+257
+launches multiple PyTorch operations and copies
+258
+capacity state.
+We replace it with two Tri-
+259
+ton kernels:
+one updates the depth-wise resid-
+260
+ual/count/bias and diagnostic accumulators, and
+261
+one publishes calibrated conﬁdence and scatters
+262
+request state. The veriﬁed cap is read from the ex-
+263
+3
+
+isting logits-offset metadata, avoiding a separate
+264
+capacity copy. We also eliminate a redundant call
+265
+to the original CPU budget optimizer before com-
+266
+puting the ﬁtted budget. Kernel blocks use ﬁxed
+267
+maximum capacity to avoid specializing on new
+268
+tail-batch sizes.
+269
+The minimum-preﬁx policy adds a separate ad-
+270
+mission operation. Its full measured GPU inter-
+271
+val is conservatively included as added overhead.
+272
+Thus, the selected policy does not inherit the ear-
+273
+lier two-kernel calibration number as its entire
+274
+overhead cost. All algorithm extensions live in ex-
+275
+ternal experiment scripts and runtime patches; the
+276
+paper does not present them as changes merged
+277
+into upstream vLLM.
+278
+4
+Experimental Design
+279
+Model and workload.
+We use Qwen3-8B (Yang
+280
+et al., 2025) with a seven-token DSpark drafter in
+281
+a local editable vLLM installation (Kwon et al.,
+282
+2023), on one NVIDIA H100 80-GB GPU. Tar-
+283
+get weights are BF16 and the KV cache is FP8.
+284
+The maximum model length is 4096, the sched-
+285
+uler token budget is 8192, GPU memory utiliza-
+286
+tion is 0.8, and the maximum request count equals
+287
+the tested concurrency.
+288
+The workload consists of 120 prompt variants
+289
+derived from 30 LongBench v2 examples (Bai
+290
+et al., 2024). Contexts are shortened to approxi-
+291
+mately 1800, 2400, 3000, and 3600 tokens while
+292
+preserving the prompt framing, and the Qwen3
+293
+chat template disables thinking. The mean is ap-
+294
+proximately 2700 tokens. This is a derived sys-
+295
+tems workload, not an ofﬁcial LongBench v2 ac-
+296
+curacy evaluation. Requests cycle through these
+297
+variants when the count exceeds 120; the variants
+298
+are not statistically independent tasks. Primary ex-
+299
+periments use offset 60, with 128 requests, greedy
+300
+decoding, ignored EOS, and exactly 200 output to-
+301
+kens per request.
+302
+Primary comparisons.
+We compare the com-
+303
+pletion policy with its default graph grid, Cap512,
+304
+and GACV-1024.
+All share online calibration,
+305
+ﬁtted costs, minimum preﬁx two, tail threshold
+306
+32, and efﬁciency slack 1%. Each conﬁguration
+307
+has two fresh initializations and ﬁve measured re-
+308
+peats after warmup, with the conﬁguration order
+309
+reversed for the second sequence: 30 measure-
+310
+ments in total. Repeats share an engine and evolv-
+311
+ing calibration state and are not independent ini-
+312
+tialization samples.
+313
+We then perform two same-engine replica-
+314
+tions, each with four ﬁve-repeat policy blocks.
+315
+The ﬁrst order is Cap512/GACV-1024/GACV-
+316
+1024/Cap512; the second reverses it. Bias accu-
+317
+mulators reset before each block’s warmup. Both
+318
+policies share the model, startup proﬁle, and cap-
+319
+tured graphs; Cap512 has the 1024 graph allocated
+320
+but never uses it.
+These 40 measurements iso-
+321
+late admission/execution differences more closely,
+322
+while the separate-initialization comparison mea-
+323
+sures deployment memory cost. GPU process and
+324
+status samples approximately every two seconds
+325
+show no observed competing process on the mea-
+326
+sured GPU in these clean replications.
+327
+Measurement.
+CUDA events delimit target for-
+328
+ward,
+draft proposal,
+and all added calibra-
+329
+tion/admission intervals. The draft proposal inter-
+330
+val includes draft-side preparation and any fused
+331
+sampling within the proposal; it is not pure back-
+332
+bone time. We exclude preﬁll/mixed steps, empty
+333
+calls, independent target sampling, CPU bud-
+334
+get selection, inter-step scheduling, and initializa-
+335
+tion/capture. Event intervals can include GPU idle
+336
+gaps caused by host launches, so they are not sums
+337
+of kernel durations. We report both per-step and
+338
+cumulative costs. The decode-equivalent rate is
+339
+Q = 128 × 200 × 1000
+mean(Cdecode) .
+(9)
+340
+This ﬁxed-quota metric is not serving throughput,
+341
+wall time, time to ﬁrst token, or inter-token latency.
+342
+Reported standard deviations are descriptive; we
+343
+do not treat repeated request steps or engine re-
+344
+peats as independent signiﬁcance samples.
+345
+5
+Results and Analysis
+346
+5.1
+Veriﬁcation Cap versus Graph Extension
+347
+Table
+1
+presents
+the
+separate-initialization
+348
+comparison.
+Both interventions achieve 100%
+349
+FULL execution for measured pure-decode steps.
+350
+GACV-1024
+improves
+the
+decode-equivalent
+351
+rate over Cap512 by 0.505%, saving approxi-
+352
+mately 10.36 ms per 25,600-token quota.
+Its
+353
+two initialization-speciﬁc gains are 0.301% and
+354
+0.708%.
+Cap512 itself improves the rate over
+355
+the unmodiﬁed completion policy by 0.350%,
+356
+compared with 0.856% for GACV-1024.
+357
+The larger graph does not simply replay the de-
+358
+fault policy’s original work more quickly. Chang-
+359
+ing the padding model also changes the selected
+360
+budget.
+GACV-1024 uses its larger graph only
+361
+4
+
+Conﬁguration
+Decode ms (± std)
+Decode steps
+FULL (%)
+Equivalent tok/s
+Step policy, default graphs
+2069.90 ± 8.90
+83.30
+90.76
+12,368
+Cap512
+2062.69 ± 9.22
+84.40
+100.00
+12,411
+GACV-1024
+2052.33 ± 6.17
+83.70
+100.00
+12,474
+Table 1: Primary 128-request comparison: two independent initializations per conﬁguration, ﬁve repeats each.
+All rows use the same completion policy; only the target cap and FULL grid differ. FULL denotes target graph
+execution, not a full active-request batch. Standard deviations do not establish statistical signiﬁcance.
+Default
+Cap512
+GACV-1024
+0
+1,000
+2,000
+Cumulative decode cost (ms)
+Target
+Draft
+Added
+Figure 1: Primary cost decomposition, with a zero-
+based vertical axis. Added calibration/admission is be-
+low 3 ms and visually small. Nearly equal totals em-
+phasize the limited effect of the graph extension; exact
+values are available in the artifacts.
+three times per measured run, with 1024 actual
+362
+target tokens on each occasion, whereas the de-
+363
+fault completion policy has approximately 7.7 non-
+364
+FULL steps. Graph execution and veriﬁcation de-
+365
+cisions therefore change together. For the larger
+366
+graph, mean absolute veriﬁcation prediction error
+367
+is approximately 1.50 and 1.75 ms in the two ini-
+368
+tializations, consistent with treating the cost esti-
+369
+mate as an extrapolation.
+370
+5.2
+Same-Engine Replication
+371
+Table 2 narrows the observed advantage to
+372
+0.152%:
+approximately 3.13 ms.
+The two
+373
+initialization-level advantages are 0.063% and
+374
+0.240%.
+GACV-1024 executes approximately
+375
+0.95 fewer steps and saves 8.24 ms of draft cost,
+376
+but target veriﬁcation costs 5.28 ms more. Added
+377
+calibration/admission costs decrease by approxi-
+378
+mately 0.16 ms. Fewer steps are thus helpful only
+379
+after accounting for their higher target cost.
+380
+An earlier same-engine run exhibited large per-
+381
+repeat spikes, approximately 2051–2989 ms, and
+382
+another process was observed on the GPU. We re-
+383
+tain this run as an excluded artifact, rather than us-
+384
+ing its reversed ranking to support either method.
+385
+The clean replications have cumulative-cost stan-
+386
+dard deviations around 6–7 ms. Their very small
+387
+mean difference should be interpreted as near par-
+388
+ity, not a decisive performance result.
+389
+5.3
+Capture Memory and Practical Trade-off
+390
+Total capture memory increases from approxi-
+391
+mately 1.24 to 1.99 GiB, a 0.75-GiB difference.
+392
+Capture takes approximately 11–12 seconds for
+393
+the smaller grid and 13 seconds with the larger
+394
+graph; this startup work is excluded from decode
+395
+cost.
+Available KV capacity remains sufﬁcient,
+396
+and the effective measurements exclude one pre-
+397
+ﬁll/mixed step per run, with no logged preemption
+398
+or out-of-memory failure.
+399
+GACV-1024 is our selected conﬁguration be-
+400
+cause it preserves the option to make larger veri-
+401
+ﬁcation progress and is marginally faster in both
+402
+clean comparisons. The evidence does not estab-
+403
+lish that its speed advantage warrants the mem-
+404
+ory increase.
+Cap512 remains a reasonable de-
+405
+ployment choice when simplicity or memory head-
+406
+room matters. The choice should not be advertised
+407
+as a universally faster replacement.
+408
+5.4
+Supporting Calibration and Cost
+409
+Evidence
+410
+A matched 64-request implementation comparison
+411
+reduces measured calibration overhead from 0.423
+412
+to 0.021 ms per step, a 95.0% reduction. First-run
+413
+output tokens and ﬁnal bias are exactly equal be-
+414
+tween reference and fused implementations in that
+415
+comparison. This supports the implementation op-
+416
+timization, not equivalence between different veri-
+417
+ﬁcation policies.
+418
+On existing held-out traces, the empirical cost
+419
+model reduces target-cost mean absolute error
+420
+from 5.55 to 0.41 ms for FULL execution and from
+421
+5.35 to 1.20 ms for non-FULL execution. These
+422
+measurements validate prediction on those traces,
+423
+not performance generalization to new graphs,
+424
+models, or hardware.
+425
+Separate full-veriﬁcation diagnostics compare
+426
+uncensored predicted and observed accepted
+427
+length (Table 3). Calibration removes much of the
+428
+5
+
+Conﬁguration
+Target ms
+Draft ms
+Added overhead ms
+Total decode ms
+Steps
+Cap512
+1577.59
+482.68
+2.87
+2063.14
+84.70
+GACV-1024
+1582.87
+474.44
+2.71
+2060.01
+83.75
+Table 2: Clean same-engine replications, pooled over 20 repeats per policy across two engines. Both have the
+larger graph captured; only GACV-1024 uses it. Added overhead includes the minimum-preﬁx admission interval.
+Requests
+Raw predicted
+Calibrated
+Observed
+64
+4.504
+3.785
+3.869
+128
+4.487
+3.845
+3.928
+Table 3: Supporting full-veriﬁcation diagnostics: mean
+accepted length including a bonus/correction token.
+These are separate diagnostic runs, not timings of
+GACV-1024.
+R
+Fixed-7
+Raw
+CalFit
+∆vs Raw
+16
+4,304
+4,401
+4,233
+-3.84%
+32
+7,090
+7,791
+7,932
++1.81%
+64
+9,350
+10,663
+10,782
++1.11%
+128
+10,584
+12,127
+12,566
++3.62%
+256
+11,304
+13,131
+13,250
++0.90%
+Table 4: Supporting earlier sweep in decode-equivalent
+tok/s. CalFit uses fused calibration and ﬁtted costs with-
+out the completion policy or extra1024 graph. These
+are not GACV-1024 scaling results. Each row/variant
+has one initialization and ﬁve repeats, using prompt off-
+set zero.
+raw upward bias but becomes somewhat conser-
+429
+vative. At 128 requests, seventh-position survival
+430
+changes from 0.216 to 0.139, against an observed
+431
+0.161. At 64 requests, calibrated seventh-position
+432
+survival is 0.135 versus 0.153 observed. The depth
+433
+effect is therefore not uniquely a high-concurrency
+434
+failure.
+435
+We distinguish conditional and survival labels:
+436
+early rejection determines later survival outcomes
+437
+as zero, but does not make those later positions
+438
+valid conditional-training labels. If the admitted
+439
+preﬁx is entirely accepted, unveriﬁed survival out-
+440
+comes remain unknown. Metrics computed only
+441
+from adaptively admitted positions are selection-
+442
+biased. This distinction prevents incorrectly using
+443
+censored sufﬁxes as negative examples.
+444
+5.5
+Earlier Concurrency Sweep
+445
+Table 4 reports an earlier component-level sweep.
+446
+Fixed-7 veriﬁes all seven drafts, Raw uses the
+447
+original adaptive conﬁdence/cost table, and CalFit
+448
+adds fused bias calibration and ﬁtted costs with-
+449
+out minimum-preﬁx, tail, slack, or larger-graph
+450
+changes.
+CalFit improves over Raw at 32–256
+451
+requests in this sweep, but loses 3.84% at 16.
+452
+Initialization-dependent proﬁling and FP8 trajec-
+453
+tories limit robustness. In particular, the 3.62%
+454
+improvement at 128 is not a performance claim
+455
+for the ﬁnal GACV-1024 conﬁguration, whose pri-
+456
+mary comparison uses a different prompt offset
+457
+and protocol.
+458
+6
+Related Work
+459
+Speculative sampling establishes target-consistent
+460
+veriﬁcation of draft tokens (Leviathan et al., 2023;
+461
+Chen et al., 2023). DSpark speciﬁcally combines
+462
+semi-autoregressive proposals, conditional conﬁ-
+463
+dence, hardware-aware preﬁx veriﬁcation, and
+464
+held-out sequential temperature scaling (Cheng
+465
+et al., 2026). Our contribution is an online imple-
+466
+mentation and execution-boundary study within
+467
+this framework, not a new draft architecture or
+468
+a ﬁrst conﬁdence-scheduled veriﬁer. We do not
+469
+directly benchmark the paper’s held-out tempera-
+470
+ture scaling, so no superiority over that calibration
+471
+method is claimed.
+472
+General post-hoc calibration methods correct
+473
+predictive probabilities (Guo et al., 2017). The off-
+474
+set estimator used here is chosen for implementa-
+475
+tion cost and does not establish a new general cali-
+476
+bration theory. vLLM’s memory management and
+477
+batching infrastructure (Kwon et al., 2023) pro-
+478
+vide the setting in which veriﬁcation batch shape
+479
+and KV context interact. Our measurements show
+480
+why an empirical token/KV model and actual
+481
+graph-compatible padding matter together, while
+482
+leaving broader serving-system throughput evalu-
+483
+ation to future work.
+484
+7
+Conclusion
+485
+GACV combines low-overhead online conﬁdence
+486
+correction with empirical veriﬁcation costs and
+487
+graph-compatible budget selection. In our selected
+488
+128-request conﬁguration, adding one 1024-token
+489
+FULL graph is only marginally faster than enforc-
+490
+ing a 512-token cap, including in same-engine
+491
+replication, and costs approximately 0.75 GiB of
+492
+6
+
+extra capture memory. The central result is a sys-
+493
+tems trade-off: better estimates, higher FULL cov-
+494
+erage, and fewer iterations do not independently
+495
+guarantee lower cumulative decode cost. Measur-
+496
+ing all three jointly is necessary.
+497
+Limitations
+498
+The ﬁnal graph-aware conﬁguration is evaluated
+499
+on one model/drafter pair, one H100, and a short-
+500
+context workload derived from only 30 underly-
+501
+ing examples.
+It has not been evaluated across
+502
+the earlier sweep’s ﬁve concurrency levels, other
+503
+graph bucket choices, distributed execution, long
+504
+contexts, or independent arrival processes. Neither
+505
+the small graph advantage nor the earlier CalFit
+506
+improvements establish a generally superior serv-
+507
+ing method.
+508
+Default FP8 output trajectories differ: relative
+509
+to one primary control initialization, seven re-
+510
+quests differ under Cap512 and six under GACV-
+511
+1024; even reinitializing the control changes four
+512
+requests. These counts are diagnostics, not qual-
+513
+ity metrics.
+Ofﬁcial answer accuracy, stochas-
+514
+tic distributional validation, and task-level out-
+515
+put equivalence remain unmeasured. Prior exact-
+516
+output checks for kernel fusion cannot substitute
+517
+for them.
+518
+The online estimator uses selectively observed
+519
+conditional labels and cumulative history.
+It
+520
+is neither unbiased for every unobserved sufﬁx
+521
+nor demonstrated to track nonstationary trafﬁc.
+522
+The ﬁxed cost ﬁt has limited training coverage,
+523
+and its 1024 prediction is extrapolated.
+Em-
+524
+pirical efﬁciency constraints do not bound ac-
+525
+tual cost, starvation, or the last request’s com-
+526
+pletion steps. Reported rates exclude important
+527
+serving costs. Initial primary runs lack continu-
+528
+ous competing-process telemetry; the clean paired
+529
+replications add sampled monitoring,
+not an
+530
+exclusive-GPU guarantee.
+Submission-strength
+531
+conclusions would require broader models, task
+532
+accuracy, complete serving metrics, and more in-
+533
+dependent initialization samples.
+534
+Ethical Considerations
+535
+This study concerns inference resource use rather
+536
+than content generation or a new model capability.
+537
+Shortened benchmark contexts should not be con-
+538
+fused with faithful task evaluation. No energy or
+539
+emissions reduction is claimed from GPU timing
+540
+alone. Existing model and dataset licensing obli-
+541
+gations remain applicable. AI assistance was used
+542
+to organize analysis and draft the manuscript; hu-
+543
+man authors must verify all evidence, attribution,
+544
+and venue-speciﬁc disclosure requirements before
+545
+submission.
+546
+References
+547
+Yushi Bai, Shangqing Tu, Jiajie Zhang, Hao Peng, Xi-
+548
+aozhi Wang, Xin Lv, Shulin Cao, Jiazheng Xu, Lei
+549
+Hou, Yuxiao Dong, Jie Tang, and Juanzi Li. 2024.
+550
+LongBench v2: Towards deeper understanding and
+551
+reasoning on realistic long-context multitasks. arXiv
+552
+preprint arXiv:2412.15204.
+553
+Charlie Chen, Sebastian Borgeaud, Geoffrey Irving,
+554
+Jean-Baptiste Lespiau, Laurent Sifre, and John
+555
+Jumper. 2023. Accelerating large language model
+556
+decoding with speculative sampling. arXiv preprint
+557
+arXiv:2302.01318.
+558
+Xin
+Cheng,
+Xingkai
+Yu,
+Chenze
+Shao,
+Jiashi
+559
+Li,
+Yunfan
+Xiong,
+et
+al.
+2026.
+DSpark:
+560
+Conﬁdence-scheduled speculative decoding with
+561
+semi-autoregressive generation.
+arXiv preprint
+562
+arXiv:2607.05147.
+563
+Chuan Guo, Geoff Pleiss, Yu Sun, and Kilian Q. Wein-
+564
+berger. 2017. On calibration of modern neural net-
+565
+works.
+In Proceedings of the 34th International
+566
+Conference on Machine Learning, volume 70 of
+567
+Proceedings of Machine Learning Research, pages
+568
+1321–1330. PMLR.
+569
+Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying
+570
+Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E.
+571
+Gonzalez, Hao Zhang, and Ion Stoica. 2023.
+Ef-
+572
+ﬁcient memory management for large language
+573
+model serving with PagedAttention. arXiv preprint
+574
+arXiv:2309.06180.
+575
+Yaniv Leviathan, Matan Kalman, and Yossi Matias.
+576
+2023. Fast inference from transformers via specu-
+577
+lative decoding. In Proceedings of the 40th Inter-
+578
+national Conference on Machine Learning, volume
+579
+202 of Proceedings of Machine Learning Research,
+580
+pages 19274–19286. PMLR.
+581
+An Yang, Anfeng Li, Baosong Yang, Beichen Zhang,
+582
+Binyuan Hui, et al. 2025. Qwen3 technical report.
+583
+arXiv preprint arXiv:2505.09388.
+584
+A
+Reproducibility and Artifact Mapping
+585
+The manuscript’s numeric rows are generated
+586
+from saved JSON measurements by build_
+587
+tables.py, which checks primary output quo-
+588
+tas, acceptance bounds, per-step timer sums, the
+589
+cap, larger-graph replay, and clean-run teleme-
+590
+try.
+evidence_manifest.json records source
+591
+SHA256 values. Runtime extensions are in run_
+592
+concurrency.py and run_gpu_calib.py; the ﬁt-
+593
+ted coefﬁcients remain in cost_fit_short.json.
+594
+7
+
+Primary artifact.
+graph_compare_summary.
+595
+json maps all three primary conﬁgurations to raw
+596
+results.
+For independent initializations, names
+597
+combine the preﬁx graph_compare_, a conﬁg-
+598
+uration label (control, cap512, or graph1024),
+599
+initialization a or b, and the sufﬁx _128.json.
+600
+Clean replications use the preﬁx graph_compare_
+601
+paired_clean_, initialization a or b, and the same
+602
+sufﬁx, with corresponding telemetry.
+The ex-
+603
+cluded preliminary paired run remains separately
+604
+identiﬁed.
+605
+Supporting
+artifacts.
+optcal_
+606
+summary.json
+contains
+the
+fusion
+com-
+607
+parison;
+survival_diag_summary.json
+608
+contains
+full-veriﬁcation
+diagnostics.
+609
+original_compare_summary.json
+contains
+610
+the earlier CalFit sweep and is never relabeled as
+611
+GACV-1024.
+612
+Cost coefﬁcients.
+For Equation 6, let θm =
+613
+(αm, βm, γm). The coefﬁcients are
+614
+θF = (5.593689, 0.019503, 0.020067),
+615
+θN = (4.120340, 0.013831, 0.040574).
+616
+Time is in ms and V is in thousands of context
+617
+tokens. FULL training has 24 samples and 58 non-
+618
+FULL samples; the recorded FULL training limit
+619
+is 512. The coefﬁcients are ﬁxed, and the 1024
+620
+extension does not retrain them.
+621
+Selected
+conﬁguration.
+Invoke
+run_
+622
+concurrency.py
+with
+adaptive
+mode,
+128
+623
+requests and maximum sequences,
+FP8 KV,
+624
+200 output tokens, ﬁve repeats, prompt offset
+625
+60, and the common model/batching settings
+626
+in Section 4.
+Enable online and fused cal-
+627
+ibration
+with
+rate
+0.05,
+decode-only
+cost
+628
+ﬁtting,
+calibration
+allowance
+0.02 ms,
+mini-
+629
+mum drafts two, tail threshold 32, slack 0.01,
+630
+and
+--extra-target-full-capture-token
+631
+1024.
+Enable
+--record-graph-plan;
+do
+632
+not provide a survival-correction proﬁle.
+For
+633
+Cap512, omit the extra capture ﬂag and set
+634
+--decode-target-token-cap 512. Same-engine
+635
+checks use the extra graph plus alternating cap512
+636
+and yield policy blocks.
+637
+B
+Supplementary Cumulative Costs
+638
+The runtime regression suite reports 26 pass-
+639
+ing adaptive-veriﬁcation tests.
+Additional cap
+640
+Requests
+Fixed-7 ms
+Raw ms
+CalFit ms
+16
+743.58
+727.05
+756.04
+32
+902.64
+821.47
+806.89
+64
+1369.01
+1200.42
+1187.19
+128
+2418.75
+2110.94
+2037.23
+256
+4529.34
+3899.04
+3864.16
+Table 5: Cumulative decode costs corresponding to
+the supporting sweep in Table 4. Output quotas differ
+across request counts, so absolute totals are not cross-
+concurrency efﬁciency comparisons.
+checks cover 48 feasible depth/request combina-
+641
+tions, preﬁll exemption, and rejection of infeasi-
+642
+ble minimum-preﬁx settings.
+These checks es-
+643
+tablish implementation behavior within the tested
+644
+cases, not statistical performance or model qual-
+645
+ity.
+A ﬁnal deployment study should include
+646
+matched raw and ﬁxed-veriﬁcation baselines for
+647
+GACV-1024 across independently initialized serv-
+648
+ing workloads.
+649
+8

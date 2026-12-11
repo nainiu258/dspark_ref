@@ -732,3 +732,756 @@ accepted≤verified≤drafted、生成配额、计数一致性、ECE 改善及�
 CUDA_VISIBLE_DEVICES=6 .venv/bin/python ../dspark_longbench/run_concurrency.py --mode adaptive --num-reqs 128 --max-seqs 128 --gpu-util 0.8 --max-tokens 200 --repeat 7 --decode-timing --online-calibration --fused-calibration --calibration-lr 0.05 --cost-fit ../dspark_longbench/cost_fit_short.json --fit-decode-only --fit-calibration-ms 0.02 --out /tmp/optcal128.json
 ~~~
 
+## 16. 步数根因与防饥饿验证优化（2026-11-23）
+
+### 16.1 为什么拟合+校准的 step 可能更多
+
+“拟合成本后验证 token 数一定不小于 raw”不是当前算法的性质。
+预算是 argmax 预计接受量/预计成本，没有 raw 下界；成本曲线的基线、
+边际斜率和 CUDA graph 切换改变，最优 budget 可以向任一方向变化。
+在线校准还会降低 confidence survival 的累积乘积，进一步降低预算。
+
+同一 128 并发运行轨迹、同一 CPU stale proposal 状态的四项反事实诊断
+（81 个纯 decode batch，诊断同步开销不用于性能评价）：
+
+| Confidence / 成本 | 平均 draft budget |
+|---|---|
+| raw / 原表 | 379.65 |
+| raw / 拟合 | 352.94 |
+| 校准 / 原表 | 334.40 |
+| 校准 / 拟合 | 326.20 |
+
+raw+拟合在 30/81 个状态低于 raw+原表；校准+拟合在 31/81 个状态低于
+raw+原表。预算诊断使用额外双缓冲 raw confidence，与 calibrated stale
+副本按同一时刻对齐，不把两个独立运行的 batch 当成相同状态。
+
+另一个诊断直接比较 GPU actual caps 与 NumPy stable global top-k：
+相同 total budget 时，raw/calibrated admission 仍有 921 个 request-step
+分配不同。例如某个满 128 请求 batch，二者预算均384，但27个请求
+的 cap 不同，其中12个请求比 raw 分到更短前缀。
+总验证 token 更多并不意味着每个请求都验证得更多。
+
+还需要区分“更准确”的含义：校准修正的是概率估计，不提高 target
+验证正确性或 draft 模型本身的 token 预测能力。ECE 更小不保证
+全局 survival 排序或每次 rollout 的接受长度更好。
+即使同一步每请求验证前缀都更长，也只支持在相同候选下的即时
+接受量不降低；未来 proposal 的位置和 block 边界会变，不能直接
+推导整个生成过程的步数单调减少。
+
+原目标优化 batch 内 expected token/cost，是吞吐局部目标；
+引擎 batch-step 则由最慢请求与异步调度/收尾决定，二者不等价。
+只提高全局 budget 会把名额集中给高 survival 请求，不一定加速 straggler。
+
+### 16.2 新策略
+
+保留 fused 在线校准和 fitted cost，增加可独立对照的实验选项：
+
+1. `--min-drafts 2`：每请求先保留最多2个实际可用 draft 的验证前缀，
+   防止低 confidence 请求长期每步仅前进一个 token；剩余预算仍按
+   calibrated survival 排序。CPU expected yield 与 GPU admission 使用
+   相同强制前缀，不把预留名额当作接受概率1。
+2. `--tail-full-requests 32`：活跃请求 ≤32 时验证全部当前可用 draft，
+   利用低并行度阶段较低的边际成本减少收尾步数。不是增加 drafting 长度。
+3. `--yield-slack 0.01`：主体预算从预测效率距最优不超过约1%的候选中
+   选择预计接受量最大的预算，而不是只取 argmax 单一预算。
+   该约束是模型预测约束，不能保证实际成本只增加1%；收尾全验证策略
+   是另一个显式分支，不受这个 slack 保证。
+
+在256并发中1%松弛会增加 verify 时间，故单独测试 slack=0。
+这不是根据请求ID调参；所有请求都使用相同的前缀、活跃数和成本规则。
+这些是 opt-in 实验参数，默认仍为0，不直接修改线上默认策略。
+
+### 16.3 排除初始化和计时误差
+
+新增 `--paired-policies raw,zero,yield,yield,raw`：同一个 LLM 实例
+与相同 startup profile/capture sizes 下分别跑 raw、旧融合组合和新策略。
+每种策略独立 warmup，开始前清零学习 bias/累计误差；每种策略重复7次，
+重复内保持在线更新。原表与拟合之间的区别保留，模型权重/KV/缓存配置
+不变。raw 关闭校准与 floor，zero 使用原来的融合校准+拟合选择，
+yield 启用新参数。记录真实纯 decode batch-step 和每请求 step，
+避免将不同初始化导致的 raw 步数波动归功于新算法。
+
+最终 inclusive 系列还保守地计入新 floor-admission kernel 的全部
+GPU event 时间（约0.011–0.018 ms/step），并计入 update/publish。
+原有 raw admission 与此前相同不计入范围，因而对新策略是更严格的
+成本比较。target、draft、新增 admission/校准分段无重复计时。
+prefill/mixed、sampling、CPU 预算选择与 inter-step 调度不计，
+不从 wall time 推导 GPU decode 成本。最终三档共105次正式测量。
+
+### 16.4 最终结果
+
+以下对 raw/yield 各两组×7次合并取平均，zero 为7次平均；同引擎
+重复不是独立统计样本。累计 verify=target forward，单位ms。
+
+| 并发 | 策略 | decode batch步数 | 累计 verify | 总 decode（含新增开销） |
+|---|---|---|---|---|
+| 64，offset60 | raw | 78.00 | 982.89 | 1235.27 |
+| 64，offset60 | 旧融合组合 | 77.29 | 961.67 | 1220.92 |
+| 64，offset60 | 新策略 | **74.71** | **955.09** | **1209.11** |
+| 128 | raw | 82.00 | 1613.65 | 2063.06 |
+| 128 | 旧融合组合 | 82.86 | 1555.37 | 2020.08 |
+| 128 | 新策略 | **79.86** | 1579.10 | 2037.43 |
+| 256，offset60，slack0 | raw | 83.00 | 3078.88 | 3878.93 |
+| 256，offset60，slack0 | 旧融合组合 | **80.57** | **3036.88** | **3835.26** |
+| 256，offset60，slack0 | 新策略 | 82.00 | 3048.69 | 3852.19 |
+
+64新策略相对raw：batch-step少3.29、verify累计少2.83%、总decode少2.12%。
+独立初始化再次复核得到相同74.71 vs raw78步，并同时降低verify/总成本。
+128新策略相对旧组合少3步；verify比旧组合增加约24ms，
+但仍比raw低2.14%，总成本仍比raw低1.24%。这是用少量验证成本换步数
+的明确权衡，不宣称同时优于旧组合的所有指标。
+256原组合已经更优，新策略虽比raw步数/成本低，但没有胜过旧组合，
+建议该范围保留原策略，而非统一替换。
+
+独立初始化的128反例也保留：`stepgoal_final_b_128.json` 中
+raw=79步、旧组合=83.14、新策略=79.86，仍比raw多0.86步；
+但比旧组合少3.29步、verify和总成本仍低于raw。因此目前不能保证
+新策略在所有初始化/workload 下 batch steps ≤raw。
+
+### 16.5 Step口径、负结果与验证
+
+- 优化的是引擎 completion/makespan 的 batch-step。累计 request-step
+  不一定低于raw：64为 raw3338、新3400.57；128为 raw7181、新7434。
+  新策略能让最慢请求提前结束，但多数请求平均接受长度仍可能低于raw。
+  例如64最慢请求77→73.71步，batch78→74.71；不能把这说成所有请求
+  都少走了步骤或平均接受长度超过raw。
+- 单独增大slack、单独tail full或单独floor均不稳定：
+  5%slack的128试验减少步数却增加verify/总成本；
+  256使用1%slack也显著增大verify。所有探索结果保留在
+  `stepgoal_pilot_*`、`stepgoal_tail*`、`stepgoal_floor*`、
+  `stepgoal_joint_*`、`stepgoal_balanced_*`，不只保留正结果。
+- 在FP8 + VLLM_BATCH_INVARIANT=1下，同引擎raw/zero/yield首轮
+  128×200个生成token全部相同。该模式只作为输出正确性验证，
+  不把其性能与默认非确定性模式混算。默认最终测量raw/new仍有
+  不同输出请求（64=12、128=5、256=8），不能据此断言质量等价收益。
+- Floor kernel通过N=1/16/128/256、floor=0/1/2的随机容量/预算测试：
+  稳定top-k分配、精确budget、容量上界及最低可用前缀均正确。
+  真实LLM诊断确认GPU caps与NumPy参考完全一致。
+- 最终105次全部通过time覆盖/分段总和、accepted≤verified≤drafted、
+  输出配额、request-step求和、最慢请求步数和observed ECE改善检查。
+  `pytest tests/v1/spec_decode/test_adaptive_verification.py -q`：
+  `26 passed in 30.09s`；ruff/format/py_compile通过。
+
+汇总：`stepgoal_summary.json`，最终原始数据：`stepgoal_inclusive_*.json`；
+预算/分配根因数据：`stepgoal_diagnostic_128.json`、
+`stepgoal_allocation_diagnostic_128.json`、`stepgoal_floor_diagnostic_128.json`；
+确定性验证：`stepgoal_invariant_128.json`。修改仍仅在实验仓库，
+本轮没有提交或推送新的改动。
+
+从vLLM目录复现64并发配对（先检查GPU空闲）：
+
+~~~bash
+CUDA_VISIBLE_DEVICES=6 .venv/bin/python ../dspark_longbench/run_concurrency.py --mode adaptive --num-reqs 64 --max-seqs 64 --prompt-offset 60 --gpu-util 0.8 --max-tokens 200 --repeat 7 --decode-timing --online-calibration --fused-calibration --cost-fit ../dspark_longbench/cost_fit_short.json --fit-decode-only --fit-calibration-ms 0.02 --min-drafts 2 --tail-full-requests 32 --yield-slack 0.01 --paired-policies raw,zero,yield,yield,raw --out /tmp/stepgoal64.json
+~~~
+
+## 17. 预计接受长度、survival 与实际 reach 直接观测（2026-11-24）
+
+### 17.1 观测定义与对照
+
+新增 run_concurrency.py 的 `--survival-diagnostics`，在每个真实纯 decode
+verify 后、更新 bias 与覆盖下一 proposal 前，记录被验证 proposal 的 raw/cal
+confidence、实际 verified cap、num_sampled、scheduled 数和 request IDs。
+另记录预算当前读到的 CPU stale calibrated confidence；GPU 快照不逐步
+同步，运行结束后统一取回。分析在 analyze.py 的 `--survival-files` 路径。
+不将新增观测插桩的时间作为 decode 性能结论，不改预算或校准数学。
+
+设 A 是实际接受的 draft 个数，j为1起始的位置：
+- `S_j=prod(confidence_1..j)` 预测 `P(A≥j)`，即连续接受前j个draft。
+- 到达并验证第j个draft的概率为 `P(A≥j-1)=S_(j-1)`，R_1=1。
+  不能把 S_j 与 reach_j 直接比较，它们错开一位。
+- 已分配cap内预计接受长度=`1+sum(S_j,j≤cap)`；实际长度=`1+A`。
+  1表示 bonus/correction。GPU num_sampled 是本次验证原始结果，
+  与 scheduler 最终丢弃已完成请求输出后的 metrics 口径可不同。
+- 如果已经在cap内拒绝，后续前缀接受/reach可以判定为0；
+  若接受了全部cap而cap<7，剩余位置是删失未知，不能当成拒绝。
+  全block EL对这类step只报告实际上下界，不能将cap EL当完整block EL。
+
+五组均同一空闲 GPU 6，greedy/fp8、200 token/request、同批短prompt
+约2700输入token、max_model_len=4096、gpu-util=0.8，每组warmup后3次：
+64/128原融合组合；128新策略(min-drafts2、tail32、slack1%)；
+64/128强制所有7 draft全验证并继续在线校准，作为无admission删失参考。
+强制全验证的轨迹与自适应轨迹不同，不能把它的结果当成每个被裁剪
+原proposal的未验证真值，也不能混作相同输出下的性能对照。
+纳入样本要求pure decode、scheduled=7、cap>0、num_sampled>0；
+64原组合另排除3个cap0步骤，128原组合排除187个cap0步骤。
+
+### 17.2 预计与实际接受长度
+
+按相同request-step、相同实际cap计算，包含bonus，所有3次合并：
+
+| 对照 | request-steps | raw预计EL | 校准预计EL | 实际EL | stale校准预计EL |
+|---|---|---|---|---|---|
+| 64 原组合 | 10763 | 4.180 | 3.573 | 3.684 | 3.439 |
+| 128 原组合 | 22799 | 3.766 | 3.345 | 3.457 | 3.171 |
+| 128 新策略 | 22545 | 3.850 | 3.397 | 3.502 | 3.301 |
+| 64 全验证 | 10248 | 4.504 | 3.785 | 3.869 | 3.842 |
+| 128 全验证 | 20127 | 4.487 | 3.845 | 3.928 | 3.906 |
+
+校准显著消除了raw的平均乐观：128全验证偏差+0.559→−0.082；
+64全验证+0.634→−0.085。两档残余平均EL低估接近，
+不能凭之前verify时间差宣称128校准明显差于64。
+逐step的噪声仍大：128全验证MAE raw1.426/校准1.425，
+Pearson raw0.712/校准0.711，主要改善偏差而非逐step预测能力。
+
+### 17.3 128全验证的逐位置survival/reach
+
+20127个完整验证request-step，无删失；以下S_j与实际A≥j直接对照。
+最后一列actual reach_j用于说明一位偏移，不与同一行S_j比误差：
+
+| j | raw S_j | 校准 S_j | 实际 P(A≥j) | 实际 reach_j=P(A≥j−1) |
+|---|---|---|---|---|
+| 1 | 0.8718 | 0.8154 | 0.8138 | 1.0000 |
+| 2 | 0.7291 | 0.6259 | 0.6263 | 0.8138 |
+| 3 | 0.5809 | 0.4734 | 0.4819 | 0.6263 |
+| 4 | 0.4565 | 0.3464 | 0.3568 | 0.4819 |
+| 5 | 0.3567 | 0.2595 | 0.2790 | 0.3568 |
+| 6 | 0.2763 | 0.1853 | 0.2093 | 0.2790 |
+| 7 | 0.2155 | 0.1394 | 0.1605 | 0.2093 |
+
+前三位置基本对齐，后段校准后略偏保守：第7draft的到达概率预测
+R_7=S_6=0.1853，实际0.2093；7个全接受概率预测0.1394，实际0.1605。
+64全验证同样存在尾部低估：S_7=0.1352，实际0.1531。
+
+即使均值接近，桶内也不完全校准：128全验证S_7预测在0.6–0.7的
+1346个步骤，平均预测0.6524，实际7个全接受概率0.8514。
+说明逐位置统一bias可以改善平均误差，但不能保证高survival子群准确；
+该证据支持进一步评估survival/reliability校准，不证明相关性或某一因素
+是步数增加的唯一原因。
+
+无删失survival汇总ECE(10 bins)：64 raw0.0906→校准0.0363，
+128 raw0.0799→校准0.0329；conditional head ECE分别
+64 0.0649→0.0413、128 0.0569→0.0366。
+128在相同全验证观测口径下没有明显劣于64。
+
+### 17.4 自适应选择偏差和stale预测
+
+128原组合40.87%的request-step在cap处全接受但剩余tail未验证，
+完整block接受长度无法直接观察。其完整block实际EL均值边界
+[3.457,5.217]，校准预测3.814落在这个区间；
+不能用完整预测EL3.814减cap内实际EL3.457声称过度乐观。
+64原组合删失比例20.44%，128新策略33.34%；JSON中逐位置
+记录known/censored数量、全样本概率上下界及observed-only metrics。
+
+128原组合挑选出来的cap=7子群（3514步）校准预计EL5.994，实际6.752，
+低估0.758；这个子群明显比全验证总体更容易接受，说明全局bias
+对admission选中的高接受请求可能过于保守。该子群不是无偏随机样本。
+
+另发现预算的延迟概率副本有额外预测问题：128原组合的当前
+calibrated cap-EL MAE0.987、r=0.839；stale版本MAE1.270、r=0.642；
+平均低估−0.112扩大为−0.286。全验证128当前cal r=0.711，
+stale r=0.343，即使其均值偏差很小(−0.022)，单步预测仍不准。
+这些是直接同验证结果对照，不是端到端时间推断。
+不能据此断言移除stale必然提速，需在不引入每步同步的条件下做因果对照。
+
+### 17.5 当前结论与验证
+
+1. 校准确实改善全局EL偏差、conditional与survival ECE；
+   “128校准不够准确导致verify更贵”不是现有数据支持的笼统结论。
+2. 存在可定位的残余误差：高接受子群/后段概率被低估，
+   以及预算使用的stale概率降低了单步预测质量。
+3. 下一步若优化，应分别验证survival/reliability保序校准及
+   无同步stale预算补偿，不能只追逐逐位置平均raw-y=0；
+   本轮只是观测分析，没有为提高指标改lr或预算默认行为。
+4. 原始GPU采样计数可包含scheduler随后丢弃的已完成请求输出，
+   本节EL不与此前最终request metrics强行等同。重复共享在线学习
+   与相同prompt，不给独立样本置信区间，也不声称模型准确率收益。
+
+独立标量重算验证了五组cap-EL、实际接受、位置success及删失标记；
+合成边界测试覆盖早拒绝、cap全接受未验证tail、全部7接受、
+以及reach与survival一位偏移。已有回归：26 passed in 28.20s；
+两实验脚本ruff/format/py_compile通过。
+
+结果：`survival_diag_summary.json`；逐step原始预测和GPU结果：
+`survival_diag_{combined_64,combined_128,new_128,full_64,full_128}.json`；
+对应采集日志及`survival_diag_analysis.log`。代码变更仅在实验目录，
+本轮未提交或推送。
+
+从vLLM目录复现128完整验证概率对照：
+
+~~~bash
+CUDA_VISIBLE_DEVICES=6 .venv/bin/python ../dspark_longbench/run_concurrency.py --mode adaptive --num-reqs 128 --max-seqs 128 --gpu-util 0.8 --max-tokens 200 --repeat 3 --decode-timing --online-calibration --fused-calibration --cost-fit ../dspark_longbench/cost_fit_short.json --fit-decode-only --fit-calibration-ms 0.02 --tail-full-requests 128 --survival-diagnostics --out /tmp/survival_full128.json
+.venv/bin/python ../dspark_longbench/analyze.py --survival-files /tmp/survival_full128.json --out /tmp/survival_analysis.json
+~~~
+
+## 18. 保序survival深度校准：概率更准，不保证步数下降（2026-11-24）
+
+### 18.1 方法与接入
+
+不是把深层survival直接乘任意系数。先沿用原在线逐位置bias：
+`c_j=clip(raw_j-bias_j,0,1)`，`S_j=prod(c_1..c_j)`；
+再用全验证标签拟合前缀概率本身的reliability映射：
+
+```text
+Z_j = sigmoid(1.4 * logit(S_j) + offset_j)
+S_new,j = min(S_new,j-1, Z_j), S_new,0 = 1
+q_new,j = S_new,j / S_new,j-1（previous为0时取0）
+```
+
+保留S=0和S=1端点，q比值显式clip到[0,1]。offset从浅到深是
+`[-0.49237,-0.17786,0.06266,0.19678,0.38713,0.57652,0.63079]`。
+这是一种逐深度保序logit校准：不是保证每个深层样本都抬高；
+高置信与低置信子群会分别调整，目标是匹配真实前缀概率，而不是
+制造更乐观的分数。累积最小值保证深度越深survival不增加。
+
+用修正survival的相邻比值作为发布给vLLM的条件概率，使CPU stale
+预算与GPU admission都通过原cumprod路径获得相同修正曲线；
+单个Triton publish kernel完成七层映射，未增加逐步CPU同步。
+保留RAW_BY_STATE/CAL_BY_STATE的原始conditional概率给在线bias更新
+与ECE统计，不把新的q当作原head概率反向污染学习。
+`--survival-profile survival_depth_profile.json`显式开启；未传参数
+时仍使用之前的累计乘积，不更改线上vLLM源码或默认策略。
+
+### 18.2 拟合与留出验证
+
+训练仅使用 `survival_diag_full_128.json` 第0轮的6709个完整
+验证request-step。对scale网格1.0–2.0拟合逐位置offset，使各深度
+预计接受前缀均值匹配实际标签，按投影后训练Brier最小选择scale=1.4。
+通过 `analyze.py --fit-survival-profile ... --train-run 0 --out ...`
+可以精确复现scale/offset。训练数据不包含自适应删失位置。
+
+留出原128数据的第1/2轮，并在64全验证数据上验证：
+
+| 验证集 | 原校准预计EL | 新预计EL | 实际EL | 原→新survival ECE |
+|---|---|---|---|---|
+| 128留出后两轮 | 3.8398 | 3.9084 | 3.9277 | 0.03284 → 0.02611 |
+| 64全验证 | 3.7848 | 3.8491 | 3.8694 | 0.03631 → 0.02750 |
+
+Brier也分别由0.12452→0.12131、0.12291→0.11914。
+这些验证使用同一prompt家族；64输入与128输入有重叠，后两轮也
+共享相同生成轨迹与在线演进状态，不是严格独立的held-out benchmark。
+曾测试raw/base survival凸混合，其均值更准但留出ECE变差，
+因此没有采用该版本，不只按平均EL调高深度概率。
+
+### 18.3 重新运行全验证的直接概率对照
+
+重新采集128/64全验证各3轮及自适应轨迹各3轮，统一fp8、
+约2700输入token、200输出token、gpu-util=0.8。以下128全验证
+20127个request-step在同标签上对照base/修正值：
+
+| 深度j | 原S_j | 修正S_j | 实际P(A≥j) |
+|---|---|---|---|
+| 1 | 0.8154 | 0.8126 | 0.8138 |
+| 2 | 0.6259 | 0.6235 | 0.6263 |
+| 3 | 0.4734 | 0.4792 | 0.4819 |
+| 4 | 0.3464 | 0.3523 | 0.3568 |
+| 5 | 0.2595 | 0.2764 | 0.2790 |
+| 6 | 0.1853 | 0.2099 | 0.2093 |
+| 7 | 0.1394 | 0.1607 | 0.1605 |
+
+第7层保守偏差基本消除；full EL从3.8453→3.9146，实际3.9277；
+平均低估0.0825→0.0131，逐step MAE1.4252→1.3441。
+survival ECE0.03285→0.02626、Brier0.12451→0.12136。
+64全验证也更接近实际：S7原0.1352→新0.1570，实际0.1531；
+EL3.7848→3.8491，实际3.8694，仍需观察跨workload泛化。
+
+自适应运行中，修正预测更接近cap内实际EL（128 base3.3898→
+新3.5379，实际3.5043；64 base3.5250→新3.6509，实际3.6370），
+部分后段observed-only均值则偏乐观。不能将其与全验证总体的
+概率直接混算：自适应选择改变可观测样本，cap全接受未验证tail
+仍是删失。本轮分析明确记录了known/censored及上下界。
+
+### 18.4 实际decode性能与限制
+
+另用空闲GPU5做同引擎raw/base/修正/修正/base配对，不开
+survival诊断快照；未增加min-drafts、tail full或yield slack。
+每个策略段重复5次，base和修正各合计10次；calibration学习状态
+开始前归零，重复内在线更新。性能不采用有观测插桩的诊断运行。
+
+| 并发 | 原校准+拟合步数 | 修正后步数 | 原总decode GPU ms | 修正后总decode GPU ms |
+|---|---|---|---|---|
+| 64 | 71.7 | 73.4 | 1166.07 | 1170.68（+0.40%） |
+| 128 | 83.0 | 85.0 | 2002.83 | 2009.19（+0.32%） |
+
+GPU校准/发布总开销仍小：64约0.02125→0.02248 ms/step，
+128约0.02116→0.02251 ms/step，新增约1.3微秒/step。
+表中包括target、draft与全部校准GPU event区间；
+排除prefill/mixed、sampling、CPU预算与inter-step调度。
+这个小幅退化处于组内波动量级，不宣称显著劣化；但实际步数确实
+没有改善，不能将“survival校准更准”宣传成“吞吐更好”。
+概率保序不意味着跨深度/跨请求排序保持原样；修正会改变budget和
+admission，整体步数是由后续proposal与慢请求决定。
+只修正survival不能消除stale副本的时效误差，也没有直接优化
+completion/makespan或执行成本模型。
+
+因此该参数是概率诊断/实验选项，目前不作为默认性能替代方案。
+参数仅校准过当前Qwen3-8B DSpark/短prompt家族，不应直接用于
+其他模型或长上下文。没有为了得到更好成本结果调整拟合系数或lr。
+
+### 18.5 正确性与复现
+
+- GPU/NumPy在N=1/2/16/64/128/255/256验证：概率严格[0,1]、
+  depth survival非递增、原raw/base-cal状态隔离、端点保留。
+- 实际四组采集数据逐step重算曲线，最大绝对误差约3.30e-7，
+  小于1e-6阈值。50次最终性能测量通过时序覆盖/累计时间和指标合约。
+- `VLLM_BATCH_INVARIANT=1`、fp8的64并发，raw/原校准/修正
+  首轮所有64×200输出token IDs一致。该模式不用于默认性能提升结论。
+  默认fp8配对原校准vs修正首轮64/128分别有12/7个请求输出不同。
+- 原v1发布比值出现少量1+float32 epsilon；最终显式clamp修复，
+  保留原始文件且重新采集v2，不通过放松数据断言掩盖范围越界。
+- 首次GPU2配对因外部进程释放显存使startup profile失败，
+  无结果纳入分析；完整配对在检查空闲的GPU5上重新执行。
+- 回归测试26 passed in 29.54s；三脚本ruff/format/py_compile通过。
+
+汇总 `survival_correction_summary.json`，参数 `survival_depth_profile.json`；
+直接概率对照 `survival_corrected_v2_analysis.json`，原始快照为
+`survival_corrected_v2_{full,adaptive}_{64,128}.json`；
+成本与步数 `survival_corrected_v2_paired_{64,128}.json`；
+确定性输出 `survival_corrected_v2_invariant_64.json`。
+本轮全部改动仍在dspark_longbench，未提交或推送。
+
+拟合及使用示例（vLLM工作目录，先确认GPU空闲）：
+
+~~~bash
+.venv/bin/python ../dspark_longbench/analyze.py --fit-survival-profile ../dspark_longbench/survival_diag_full_128.json --train-run 0 --out /tmp/survival_depth_profile.json
+CUDA_VISIBLE_DEVICES=6 .venv/bin/python ../dspark_longbench/run_concurrency.py --mode adaptive --num-reqs 128 --max-seqs 128 --gpu-util 0.8 --max-tokens 200 --repeat 3 --decode-timing --online-calibration --fused-calibration --cost-fit ../dspark_longbench/cost_fit_short.json --fit-decode-only --fit-calibration-ms 0.02 --survival-profile /tmp/survival_depth_profile.json --out /tmp/survival_corrected128.json
+~~~
+
+## 19. 选回原组合：baseline/raw/拟合+校准五档对照（2026-11-24）
+
+### 19.1 配置与计时口径
+
+用户选择原组合，本轮仅通过现有实验参数重新测量；不修改算法默认值，
+不删除已实现的survival修正与步数优化实验，也未修改正式vLLM源码。
+
+- Baseline：DSpark固定生成/验证7 draft，不启用adaptive verification。
+- Raw：raw confidence、原adaptive verification成本表，无在线bias校准。
+- 拟合+校准（原组合）：GPU融合逐位置在线bias校准，lr=0.05；
+  `cost_fit_short.json` 固定token/KV成本拟合；wall项=0，
+  预算额外计入0.02ms校准GPU成本。
+- 明确关闭：survival profile、min-drafts、tail-full、yield-slack；
+  也关闭survival/budget诊断，避免其快照/同步干扰性能。
+- 同一空闲H100 GPU6串行运行N=16/32/64/128/256，max_seqs=N，
+  每请求greedy生成200token，fp8 KV、max_model_len=4096、
+  max_batched_tokens=8192、gpu_util=0.8。使用同批120条短prompt
+  平均约2700输入token；取前N条，N>120循环，prompt-offset=0。
+- 每组独立初始化模型和startup profile，warm prefix cache后测5次。
+  共15组、75次正式测量。calibration bias从warmup延续到正式重复，
+  五次重复不当作独立初始化样本。
+
+只统计pure decode的target forward + draft proposal +新增校准GPU事件
+区间；排除prefill/mixed、零token调用、sampling、CPU预算与inter-step
+调度。累计decode成本不是wall/step，事件耗时也不是纯kernel求和。
+等效吞吐=N×200生成token配额/平均累计decode GPU秒数；
+不等同于端到端serving吞吐，也不能用这个分母宣称TTFT/TPOT收益。
+
+### 19.2 本轮decode GPU配额等效吞吐
+
+单位tok/s，按累计decode均值计算，最后列为相对raw的吞吐比变化。
+
+| 并发 | Baseline | Raw | 原拟合+校准 | 原组合相对Raw |
+|---|---|---|---|---|
+| 16 | 4304 | 4401 | 4233 | −3.84% |
+| 32 | 7090 | 7791 | 7932 | +1.81% |
+| 64 | 9350 | 10663 | 10782 | +1.11% |
+| 128 | 10584 | 12127 | 12566 | +3.62% |
+| 256 | 11304 | 13131 | 13250 | +0.90% |
+
+原组合相对固定7draft baseline，五档吞吐比变化依次为
+−1.65%、+11.87%、+15.32%、+18.73%、+17.21%。
+这些是本轮实际运行轨迹结果，不能直接作为其他初始化/环境下的保证。
+
+### 19.3 累计成本、步数和分段
+
+累计decode GPU时间单位ms，mean ± std：
+
+| 并发 | Baseline | Raw | 原拟合+校准 |
+|---|---|---|---|
+| 16 | 743.58 ± 0.18 | 727.05 ± 0.13 | 756.04 ± 1.60 |
+| 32 | 902.64 ± 0.64 | 821.47 ± 1.00 | 806.89 ± 2.92 |
+| 64 | 1369.01 ± 3.40 | 1200.42 ± 1.39 | 1187.19 ± 3.32 |
+| 128 | 2418.75 ± 6.54 | 2110.94 ± 6.13 | 2037.23 ± 7.19 |
+| 256 | 4529.34 ± 9.88 | 3899.04 ± 5.35 | 3864.16 ± 6.52 |
+
+| 并发 | Baseline batch步数 | Raw batch步数 | 原组合batch步数 | 原组合target/draft/cal累计ms |
+|---|---|---|---|---|
+| 16 | 76 | 73 | 75.8 | 596.42 / 158.23 / 1.39 |
+| 32 | 77 | 70 | 69.2 | 639.88 / 165.70 / 1.31 |
+| 64 | 77 | 71 | 72.6 | 933.93 / 251.73 / 1.54 |
+| 128 | 81 | 85 | 83.6 | 1563.54 / 471.91 / 1.79 |
+| 256 | 82 | 83 | 82.6 | 3050.62 / 811.75 / 1.79 |
+
+原组合calibration约0.0183/0.0190/0.0212/0.0214/0.0217ms/step，
+仍是融合后的低开销版本。64原组合步骤比raw多，
+但target verify累计便宜，最终仍有正收益；不把步数本身当作吞吐。
+
+### 19.4 结论、限制与验证
+
+- 本轮原组合在32/64/128/256比raw更低的累计decode成本；
+  16仍退化，建议不要宣称原组合覆盖所有并发收益。
+- 32/128的结果和此前实验有波动。特别是32此前组合曾退化，
+  本轮则有正收益；每组独立startup profiling改变成本表与预算选择，
+  默认FP8数值/执行形状改变输出轨迹，当前这张表不是稳定增益保证。
+  组内5次std不包含重新初始化、不同数据分布或外部资源竞争波动。
+- 本轮对照保持同一输入/输出token配额，但默认非batch-invariant
+  FP8下原组合vs raw首轮输出不同请求数为16/30/7/10/9。
+  不宣称相同输出或任务准确率下的性能收益；之前的确定性验证
+  不自动替代本轮数据的模型质量评测。
+- 75次全部核验参数、生成配额、accepted≤verified≤drafted、
+  分步覆盖、target/draft/cal累计时间、request-step求和与累计
+  calibration label数的更新。各组日志有对应wrote完成证据。
+- 脚本ruff/format/py_compile检查通过，本轮没有改脚本代码，
+  没有提交、推送或部署，也没有将后续实验参数设为默认。
+
+结果汇总：`original_compare_summary.json`，包含输入/脚本SHA256、
+配置、所有均值/std、步数、EL、验证比例和输出差异；
+原始数据与完成日志：`original_compare_{baseline,raw,combined}_{16,32,64,128,256}.{json,log}`。
+
+原组合复现示例（vLLM目录，先确认GPU空闲）：
+
+~~~bash
+N=128
+CUDA_VISIBLE_DEVICES=6 .venv/bin/python ../dspark_longbench/run_concurrency.py --mode adaptive --num-reqs $N --max-seqs $N --gpu-util 0.8 --max-model-len 4096 --max-batched-tokens 8192 --kv-cache-dtype fp8 --max-tokens 200 --repeat 5 --prompt-offset 0 --decode-timing --online-calibration --fused-calibration --calibration-lr 0.05 --cost-fit ../dspark_longbench/cost_fit_short.json --fit-decode-only --fit-calibration-ms 0.02 --min-drafts 0 --tail-full-requests 0 --yield-slack 0 --out /tmp/original_combined128.json
+~~~
+
+
+## 20. 新策略：512预算上限 vs 单个1024 FULL graph（2026-11-24）
+
+### 20.1 实验与实现
+
+同一H100 GPU6串行，128请求/max_seqs128，相同short prompts（offset=60、
+约2700输入token），greedy/ignore_eos，每请求200输出，FP8 KV、model_len4096、
+batched_tokens8192、gpu_util0.8。新策略固定min_drafts2、tail_full_requests32、
+yield_slack0.01，融合在线校准lr0.05及decode成本拟合/0.02ms预测校准成本；
+不使用survival修正。这是新策略的专项实验，不更改用户此前选择的原组合默认。
+
+三组：控制组（FULL<=512、预算不设上限）、Cap512（pure decode target总量<=512）、
+Single1024（预算不设上限、保留原FULL桶且仅新增1024）。各两次独立初始化，
+每次warmup后5轮；第二轮反向执行，共30次正式测量。
+
+只修改外部run_concurrency.py，通过运行时patch扩展adaptive target图网格；
+未修改vLLM源码。新增--decode-target-token-cap、--extra-target-full-capture-token、
+--record-graph-plan。cap在预算优化前限制候选量，含非draft token，prefill/mixed豁免；
+tail override不能绕过cap，最低前缀不满足时显式报错。真实capture计划核验：
+原28个target FULL图->29个，仅新增1024；piecewise和draft捕获计划完全一致。
+没有额外捕获640/768/896图。预算padding同步真实FULL桶，513–1024均按1024估价。
+
+指标为pure decode target CUDA事件+draft proposal CUDA事件+全部新增校准/admission事件；
+排除prefill/mixed、独立target sampling阶段、CPU预算及调度、初始化/capture。
+draft proposal区间含draft侧准备/融合采样，不称为纯draft forward或纯kernel时间。
+等效吞吐=25600*1000/累计decode均值，不是serving吞吐。
+
+### 20.2 独立初始化对照
+
+两次初始化各5轮合并均值；时间ms，std只是组内/合并描述，不是稳定收益保证。
+
+| 方案 | Decode累计ms | target/draft/cal累计ms | Decode步数 | FULL比例 | 等效tok/s |
+|---|---:|---|---:|---:|---:|
+| 新策略原样 | 2069.90 ± 8.90 | 1597.25/469.73/2.92 | 83.30 | 90.76% | 12368 |
+| target<=512 | 2062.69 ± 9.22 | 1577.39/482.37/2.93 | 84.40 | 100.00% | 12411 |
+| 单个额外1024图 | 2052.33 ± 6.17 | 1576.30/473.28/2.74 | 83.70 | 100.00% | 12474 |
+
+Single1024相对Cap512等效吞吐+0.505%，省10.36ms；两次初始化分别+0.301%/+0.708%。
+相对原样控制组，Cap512+0.350%，Single1024+0.856%。新增图不是明显大幅提速。
+
+新增图时>512的步骤每轮只有3次，实际全为1024 target token并FULL重放。
+这是图桶padding改变成本估计/预算选择后的结果，不是把原7.7次非FULL验证
+原封不动换成更快的graph；图执行与预算轨迹同时改变。1024 FULL成本使用原<=512
+拟合系数外推，实测新增桶预测MAE约1.50/1.75ms，未重新拟合或改写训练来源。
+
+### 20.3 同引擎复核与干扰排除
+
+首次额外配对graph_compare_paired_128.json出现2051–2989ms突增，
+GPU6另有外部进程，组内std377–404ms；整组保留原始记录但排除性能结论。
+未停止/修改其他用户进程。GPU空闲后补做两次同引擎交错对照，顺序分别
+cap512/yield/yield/cap512和yield/cap512/cap512/yield，各block5轮，共40次。
+两策略共享模型、startup成本表和capture计划，block前重置bias并独立warmup。
+Cap512在该复核中也已capture1024但不使用它，隔离预算/实际执行差异；
+显存部署代价仍取独立初始化对照。约2s采样GPU进程/时钟/功耗，48/49次采样
+未观察到外部GPU6进程；监测不是GPU独占锁。
+
+| 同引擎复核 | target<=512 | 使用额外1024图 |
+|---|---:|---:|
+| 累计decode ms | 2063.14 | 2060.01 |
+| 累计target ms | 1577.59 | 1582.87 |
+| 累计draft ms | 482.68 | 474.44 |
+| 累计cal/admission ms | 2.87 | 2.71 |
+| decode步数 | 84.70 | 83.75 |
+
+该复核Single1024仅领先0.152%，约省3.13ms；
+两次初始化分别+0.063%/+0.240%。graph相对cap实际多花5.28ms target，但少花
+8.24ms draft和0.16ms校准，少约0.95步，净收益极小。并非FULL比例100%就必然更快。
+
+### 20.4 显存、结论与验证
+
+独立初始化总capture显存约1.24->1.99GiB，增加约0.75GiB；capture时间约
+11–12->13s（不计入decode指标）。各组KV容量充足、正式5轮均仅排除1个prefill/mixed
+步骤，日志无preemption/OOM证据。启动allocator保留量本身有变化，不把KV容量差异
+当作提速原因。默认FP8首轮相对control_a输出不同请求数：cap512为7，graph为6；
+同一控制组重新初始化也有4个不同请求。不声称质量等价，未做任务准确率评测。
+
+结论：两种方法几乎打平，单个1024图在本次验证中微弱领先，但收益不够大，
+不能证明值得固定增加0.75GiB capture显存。若优先简单与显存，倾向Cap512；
+若优先减少step且显存宽裕，Single1024可保留为可选实验。结论仅覆盖128并发、
+该prompt批次与单个1024桶，不外推其他并发或多桶捕获。
+
+70次有效正式测量全部核验128*200输出配额、accepted<=verified<=drafted、
+逐步CUDA计时与汇总求和、cap以及capture模式/计划；新增admission成本全部计入。
+预算边界检查覆盖48个可行情形、prefill豁免及不可行最低前缀拒绝；既有adaptive
+pytest为26 passed，ruff/format/语法检查通过。未提交、推送或部署。
+
+汇总：graph_compare_summary.json。原始独立初始化：
+graph_compare_{control,cap512,graph1024}_{a,b}_128.{json,log}；
+无干扰配对：graph_compare_paired_{clean_a,clean_b}_128.{json,log,telemetry.json}。
+
+
+## 21. Torch Profiler + Perfetto decode trace（2026-11-30）
+
+复用并更新profile_step.py，调用现有run_concurrency.py的第三种配置：
+融合在线校准＋成本拟合＋min_drafts2＋tail32＋slack0.01＋仅新增1024 FULL桶。
+128并发/200输出/offset60/FP8 KV/model_len4096/batched_tokens8192/gpu_util0.8。
+一次完整generation warmup后，在正式generation首个纯decode batch启动profiler，
+抓取连续10步；CPU＋CUDA活动、不采集shape/stack/memory额外快照。
+
+完整step跨GPUModelRunner.execute_model及sample_tokens，不能只抓前者：
+后者还执行target采样、校准、draft proposal和confidence发布。trace标注有
+budget_cpu、admission_floor、target_FULL、target_sampling、calibration_update、
+calibration_publish、draft_proposal、decode_step以及final_capture_flush。
+包含inter-step调度与独立sampling，故本trace范围比论文decode计时更广；
+profiling有扰动，CPU/GPU区间嵌套和重叠，不直接用来宣称吞吐。
+
+首次GPU7抓取在初始化时遇到其他进程释放显存造成profiling assertion，
+没有绕过检查，也没有停止其他进程。切换空闲H100 GPU3后按原0.8配置成功，
+在Perfetto内显示逻辑GPU0对应物理GPU3。生成配额128*200完成。
+
+主trace：trace_gacv1024_decode128.json（11.58 MB，31,089事件）；
+压缩版：trace_gacv1024_decode128.json.gz（约0.59 MB，解压内容一致）。
+有6,066 CUDA kernel、10个CPU decode_step标注，前2步target1024、后8步512，
+全部FULL。update_fused/publish_fused实际GPU kernels存在。
+meta.json保存配置/step/capture计划，summary.json保存验证摘要，
+run.json为本次instrumented运行结果，不纳入性能实验表。
+
+Perfetto官方v59.1 trace_processor_shell实际导入成功，二进制SHA256匹配官方
+manifest；查询确认10步、6,066 kernel、6,738 flow links及2/8次FULL1024/512。
+导入器提示1,664个slice_spill_overlapping_complete_event：GPU/CPU完整区间
+有交叠，移入overflow轨道显示，导入器明确说明未丢失数据。保留原始trace，
+不删事件来伪造无警告结果。导入检查见trace_gacv1024_decode128.perfetto.txt。
+
+查看：在 https://ui.perfetto.dev 选择Open trace file，打开上述json；也可使用
+json.gz。搜索dspark/target_FULL查看两个捕获桶，搜索dspark/calibration查看
+融合校准，展开GPU stream7看实际kernels。选中CPU算子可沿flow定位GPU工作。
+final_capture_flush是抓取结束时显式synchronize，不是新增的每步算法开销。
+
+本地复核命令（临时工具路径，不上传trace）：
+
+~~~bash
+/tmp/dspark-perfetto/trace_processor_shell trace_gacv1024_decode128.json -Q "SELECT count(*) FROM slice WHERE category='kernel';"
+~~~
+
+脚本ruff/format/py_compile通过，真实GPU运行核验trace事件及输出配额；
+未提交、推送或上传到外部文稿/trace服务。
+
+
+## 22. Gemma4迁移与当前资源阻塞（2026-12-01）
+
+本地目标Gemma4-12B-it（Unified文本路径）和Gemma4DSparkModel block7已加载运行。
+为避免直接使用Qwen token IDs，build_short_prompts.py新增--model/--out，
+重建120个Gemma4 tokenizer输入，约1799–3600token、平均2700，来自30个样本。
+run_concurrency.py新增--model、--draft-model、--language-model-only及
+--draft-kv-cache-dtype，Qwen默认不变；raw也可记录capture计划。
+
+Gemma4 draft在H100使用FP8 KV遇到已知非因果attention准确性保护：
+SM90 FP8 MMA noncausal full attention has known accuracy errors。
+不绕过该保护；保持target FP8、draft改BF16 KV后成功。无模型权重修改。
+该配置与Qwen实验draft KV不完全相同，不能跨模型直接比较绝对速度。
+
+已完成raw64/128各2次warmup后测量，累计target+draft decode约
+2138.57/3506.05ms（64/128输出配额分别12800/25600）；无在线校准，
+不是完整方法收益。随后在空闲GPU3实际捕获仅新增1024 FULL图，raw128
+2次为3583.90ms/90步；固定7draft baseline128独立初始化3次为
+3947.71ms/78步。最后两组有GPU进程监测，未观察到外部GPU进程，
+输出配额、accepted<=verified<=drafted、逐步计时求和均通过。
+
+analyze.py新增三特征非负最小二乘成本拟合，枚举活跃系数子集、无SciPy依赖。
+训练使用repeat0、repeat1留出（同工作负载而非独立分布），含实际1024图。
+cost_fit_gemma4_graph.json的FULL/non-FULL训练样本246/6，
+留出MAE1.686/1.670ms。non-FULL样本很少，泛化尚不充分；没有复用Qwen系数。
+合成数据精确系数恢复/留出误差检查通过，既有adaptive pytest26 passed，
+修改脚本ruff/format/py_compile通过。
+
+完整方法（融合校准、最低前缀2、tail32、slack.01和1024图）及同引擎对照
+仍未验收：多次启动时确认空闲，但其他任务随后进入相同GPU；其中一次OOM，
+其余检测到共享负载后只终止自身测量。用户选择保留GPU3后仍发生3次外部占用，
+包括最后一次在capture后/校准warmup阶段中断，不能拿partial log当作完成。
+未停止其他任务、未跳过安全检查、未发布方法提速结论。
+
+进度/有效结果/排除记录见gemma4_experiment_status.json；原始成本和baseline
+JSON及telemetry保留。Gemma4正式方法结果尚不能写入论文主结果表。
+
+
+## 23. Gemma4完整对照：负结果（2026-12-10）
+
+在利用率为0的空闲GPU3上完成Gemma4完整配对对照。常驻进程占约16GB，
+gpu_util降至0.6避免OOM；时钟1980MHz正常。三块有效运行前均确认利用率0，
+运行中监测未发现外部进程进入。GPU7曾因时钟仅375-495MHz导致所有执行慢约3倍，
+GPU6/GPU3早前OOM/外部进程运行全部排除，不纳入结论。
+
+128并发、每请求200输出、Gemma4 tokenizer输入（平均2700token）、
+greedy/ignore_eos。target KV为FP8，draft KV为BF16（H100对draft FP8非因果
+attention有已知准确性保护，不绕过）。成本拟合使用Gemma4专属轨迹，
+包括实际捕获的1024 FULL图，FULL留出MAE1.69ms；没有复用Qwen系数。
+配对在同一引擎/同一成本表下进行，顺序raw/zero/yield/yield/raw。
+
+解码GPU成本（target+draft+新增校准/admission；排除prefill/独立sampling/CPU）：
+
+| 策略 | 累计decode ms | 步数 | 等效tok/s |
+|---|---:|---:|---:|
+| 固定7draft baseline（独立初始化3次） | 2737.49 | 82.33 | 9352 |
+| 同引擎raw adaptive（合并6次） | 2566.01 | 87.17 | 9977 |
+| 同引擎zero：融合校准＋成本拟合（3次） | 2572.48 | 86.00 | 9951 |
+| 同引擎yield：完整方法＋1024图（合并6次） | 2601.93 | 86.50 | 9839 |
+
+配对顺序为raw/zero/yield/yield/raw，每块3次，首尾raw存在漂移（首块2505.69ms、
+尾块2626.32ms），因此以合并6次raw为基准更稳健：zero退化约0.25%，
+完整方法退化约1.38%。若只取首块raw比较，方法退化约3.4%，但这会夸大
+顺序效应；两种口径都显示Gemma4上没有收益。步数基本持平或略增，
+验证与draft耗时并未下降。Qwen3-8B上有效的收益未迁移到Gemma4-12B。
+
+结论：当前方法不具备跨模型普适性。Gemma4专属成本拟合已排除"复用Qwen
+系数"解释，退化更可能来自逐位置confidence与成本收益关系在两种drafter/
+架构间不迁移。投稿论文不能把Gemma4写成正面结果；建议作为负结果/局限性，
+并补充跨模型校准诊断后再考虑泛化主张。结果见gemma4_final_summary.json。
+
+
+## 24. Profiler对比：Qwen vs Gemma4为何无收益（2026-12-10）
+
+在空闲GPU0（利用率0、时钟1980MHz）抓取Gemma4完整方法的CPU+CUDA trace，
+与已有Qwen GACV-1024 trace对比。两者均为128请求、10个decode step、完整
+target/sampling/校准/draft/scheduling标注。trace用于看kernel构成与预算形状，
+不作为吞吐测量（profiler本身有显著开销）。
+
+| 指标 | Qwen3-8B | Gemma4-12B |
+|---|---:|---:|
+| 指标（排除mixed步后） | Qwen3-8B | Gemma4-12B |
+|---|---:|---:|
+| kernel总耗时（profiled） | 286ms（10步纯decode） | 555ms（8步纯decode） |
+| GEMM占比 | 52.0% | 39.0% |
+| attention占比 | 39.9% | 51.2% |
+| 验证桶 | 1024x2+512x8 | 1024x5+512x3（纯decode） |
+
+更正：初次对比把Gemma4的mixed step0/1（target=8192/2385，含prefill残留）
+算进decode kernel，不公平。排除后Gemma4为8步纯decode。
+**性能实验数字不受影响**：run_concurrency.py:771只统计pure_decode步，
+prefill/mixed从不进入decode成本，raw/zero/yield的负结果成立。
+
+关键发现：
+1. Qwen预算落在捕获桶内且全部FULL，1024步约41ms、512步约30ms，稳定。
+   Gemma4纯decode步的budget=896（每请求7个draft的上限）、target=1024 FULL，
+   还有一次2385 token的eager step，但它不是"预算选出来"的：
+   该步是mixed step（含chunked-prefill残留），target=non_draft(1636)+budget(749)，
+   non_draft是强制喂给target的prefill token，预算无权裁剪；1636+749=2385
+   超过捕获上限1024，所以走NONE/eager。这是prefill边界效应，
+   不是成本模型主动选择大验证。Gemma4的1024步在profiler下从71ms到231ms
+   剧烈波动，512步稳定54ms。
+2. Gemma4出现Qwen没有的FA4 cutlass FlashAttention forward kernel（58ms），
+   以及更大GEMM tile（320x128，232ms）。attention占比从39%升到49%，
+   目标验证随预算增长呈超线性。
+3. 成本拟合在已测形状上MAE约1ms、校准ECE1.7%，都准确；问题不在估计精度，
+   而在估计驱动Gemma4进入验证昂贵区间，而accepted在raw/zero/yield几乎相同，
+   多验证不换来有效输出，所以没有收益。
+4. Qwen的收益来自把验证维持在廉价捕获桶并减少不划算验证；Gemma4的架构
+   （异构head 256/512、FA4、draft读target KV）使同样预算规则落入高成本区。
+
+trace_gemma4_gacv_decode128_full3.json为有效满批对比；v1/v2/v3为调试残留，
+v4为93请求tail trace，均不作为满批对比。结论：这是方法不跨架构泛化的
+kernel级证据，支持把Gemma4写成论文负结果与局限性。详见
+trace_model_comparison.json。未提交、未推送。

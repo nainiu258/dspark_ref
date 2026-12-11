@@ -1,0 +1,17 @@
+W1201 00:33:57.969000 1399248 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1201 00:33:57.969000 1399248 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1201 00:33:57.970000 1399248 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+mode=adaptive requests=128 unique_prompts=120 max_seqs=128 kv=fp8
+(MainProcess pid=1399248) INFO 12-01 00:34:06 [startup.py:96] non-default args: {'kv_cache_dtype': 'fp8', 'max_model_len': 4096, 'gpu_memory_utilization': 0.8, 'max_num_batched_tokens': 8192, 'max_num_seqs': 128, 'disable_log_stats': True, 'language_model_only': True, 'speculative_config': {'model': '/data/hf_models/dspark_gemma4_12b_block7', 'kv_cache_dtype': 'bfloat16', 'method': 'dspark', 'num_speculative_tokens': 7, 'enable_adaptive_verification': True}, 'per_request_spec_decode_metrics': 'detailed', 'model': '/data/hf_models/gemma-4-12B-it'}
+(MainProcess pid=1399248) WARNING 12-01 00:34:06 [arg_utils.py:2033] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+(MainProcess pid=1399248) INFO 12-01 00:34:06 [model.py:766] Resolved architecture: Gemma4UnifiedForConditionalGeneration
+(MainProcess pid=1399248) INFO 12-01 00:34:06 [model.py:2308] Using max model len 4096
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [model.py:1004] All limits of multimodal modalities supported by the model are set to 0, running in text-only mode.
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [model.py:1061] Disabled mm_prefix attention mode because multimodal inputs are configuration-disabled. Attention backends without mm_prefix support may now be selected.
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [cache.py:524] Using fp8 data type to store kv cache. It reduces the GPU memory footprint and boosts the performance. Meanwhile, it may cause accuracy drop without a proper scaling factor
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [model.py:766] Resolved architecture: Gemma4DSparkModel
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [model.py:2308] Using max model len 262144
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [speculative.py:1614] Overriding draft model max model len from 262144 to 4096
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [scheduler.py:379] Chunked prefill is enabled with max_num_batched_tokens=8192.
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [config.py:569] Gemma4 model has heterogeneous head dimensions {'sliding_attention': 256, 'full_attention': 512}. Using per-layer FA3/FA4 selection for FP8 KV cache on SM90.
+(MainProcess pid=1399248) INFO 12-01 00:34:09 [kernel.py:562] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])

@@ -1,0 +1,30 @@
+{
+  "sources_sha256": {
+    "graph_compare_summary.json": "f93079ef088bc3e733046009cf2de7a3c40a20859b7ad25a19c131f5ab165283",
+    "graph_compare_control_a_128.json": "e7be1f9a0ae3b019e62d49073fb2b50d9a3f2c20e7d44f0ad30351ecf464da55",
+    "graph_compare_cap512_a_128.json": "cea5af673882148ff40497c86a9adc36e10b733d3d2ffbaa0f0b545c2376020c",
+    "graph_compare_graph1024_a_128.json": "25ef7bb465ff0b72018dc527412e96d888ec496bdfcaeb00a2ac9d32bc13f5c9",
+    "graph_compare_graph1024_b_128.json": "10e98f62e5f2f3b385daef9fdae1e414371e5ac326e964ee1687903fcdbcfa76",
+    "graph_compare_cap512_b_128.json": "0cf532e29c8039c65219aa2aafe5e58b6bad9dae50b80963f07ba04d144b5ba9",
+    "graph_compare_control_b_128.json": "a5a67a942b0928b5968c35f83e90075581f7b3e6a3d3536d678874ec4c842ee9",
+    "graph_compare_paired_clean_a_128.json": "d4e56208b7dddd5a5c66d721e8ff6687f2be0ea71b567a34b38ec9b5a6b570da",
+    "graph_compare_paired_clean_a_128.telemetry.json": "d23b60a3c44aa2e69f32998d136d4e7070aa2a04b1b18b5df14ed2f4e05710be",
+    "graph_compare_paired_clean_b_128.json": "dad96e4b8f715f487bab551b1c578c8104117e5dea4df378d0fe36171a437234",
+    "graph_compare_paired_clean_b_128.telemetry.json": "9be70ecf8f607984187ed0108e2a9e760734ae2129df853a97b0181c0377557f",
+    "original_compare_summary.json": "1599230c7d96a41f054158420263d39ba95f9f8806aa4607bc3839cac6b8ff04",
+    "cost_fit_short.json": "d96a049804242d56820278ff24febddd55f7139695265f4029837a226667997d",
+    "optcal_summary.json": "f59f8318ddb9e50e1039ca05722cada50fa1e6c105d451a01678ab88b18e4f91",
+    "survival_diag_summary.json": "deb4fa0a9f1eed422737720545444a3a0d57ede1ccfe138e281cf716d827a80e"
+  },
+  "valid_primary_measurements": 70,
+  "excluded": [
+    "graph_compare_paired_128.json: external GPU process and timing spikes"
+  ],
+  "version_mapping": {
+    "GACV-1024": "step policy plus exactly one extra1024 target FULL graph",
+    "CalFit": "earlier fused calibration and cost fit without floor/tail/slack or extra graph"
+  },
+  "primary_data": "graph_compare_summary.json",
+  "supporting_scaling": "original_compare_summary.json; not measurements of GACV-1024",
+  "validation": "Raw primary output quotas, acceptance bounds, per-step timer sums, cap and FULL path verified; no observed foreign process in clean telemetry."
+}

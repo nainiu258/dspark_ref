@@ -1,0 +1,57 @@
+{
+  "status": "completed_negative_result",
+  "model": "/data/hf_models/gemma-4-12B-it",
+  "draft_model": "/data/hf_models/dspark_gemma4_12b_block7",
+  "target_kv": "fp8",
+  "draft_kv": "bfloat16",
+  "gpu": "H100 GPU3",
+  "gpu_util": 0.6,
+  "workload": "128 requests, Gemma4-tokenizer prompts from 30 LongBench-v2 examples, mean2700 tokens, 200 outputs, greedy, ignore_eos, offset60, FP8 target KV, BF16 draft KV",
+  "timing_scope": "pure decode target + draft + calibration/admission GPU events; excludes prefill/mixed, sampling, CPU budget/scheduling; not serving throughput",
+  "baseline_fixed7": {
+    "steps": 82.33333333333333,
+    "forward_total_ms": 2263.2244262695312,
+    "draft_total_ms": 474.26314878463745,
+    "calibration_total_ms": 0.0,
+    "total_ms": 2737.4875750541687
+  },
+  "paired_same_engine": {
+    "raw": {
+      "steps": 87.16666666666667,
+      "forward_total_ms": 2070.1314266522727,
+      "draft_total_ms": 495.87429277102154,
+      "calibration_total_ms": 0.0,
+      "total_ms": 2566.005719423294,
+      "equivalent_tok_s": 9976.595066106696
+    },
+    "zero_fitted_calibrated": {
+      "steps": 86,
+      "forward_total_ms": 2072.2372719446817,
+      "draft_total_ms": 498.38910820086795,
+      "calibration_total_ms": 1.8559680009881656,
+      "total_ms": 2572.482348146538,
+      "equivalent_tok_s": 9951.477419638928
+    },
+    "yield_full_method": {
+      "steps": 86.5,
+      "forward_total_ms": 2099.49037472407,
+      "draft_total_ms": 499.44121068219346,
+      "calibration_total_ms": 3.001834661622221,
+      "total_ms": 2601.933420067886,
+      "equivalent_tok_s": 9838.837459312115
+    }
+  },
+  "conclusion": "On Gemma4, fitted cost and online calibration degrade decode throughput; raw adaptive is best. Cost fit was trained on Gemma4-specific traces including a real 1024 graph and validated (heldout MAE 1.69ms FULL), so the regression is not from reusing Qwen coefficients. The method transfers poorly: per-position confidence/cost relationship learned on Qwen3-8B DSpark does not transfer to Gemma4-12B DSpark.",
+  "gain_vs_raw_pct": {
+    "zero": -0.2517657206825952,
+    "yield": -1.380807839566256
+  },
+  "excluded_runs": "All GPU7 low-clock and GPU6/GPU3 OOM/foreign-process runs excluded; no data from occupied or distorted runs used.",
+  "validation": "18 clean matched measurements (15 paired: raw6+zero3+yield6, plus 3 fixed-7 baseline) verified for 128*200 output quota, accepted<=verified<=drafted, per-step CUDA timer sums, graph/capture plan, and no observed foreign GPU process (150/58 telemetry samples).",
+  "sha256": {
+    "cost_fit_gemma4_graph.json": "951552bbf9d102d15a7b2ea5a3245c34d33842d6ee2507bb3b3f3b0fe366179a",
+    "gemma4_gpu3_lowutil_paired_128.json": "d57f8025cebc97b9cccb42816731b63e1e620c2b5bc5a73d86e8273bef1c395e",
+    "gemma4_gpu3_lowutil_baseline_128.json": "d701d66cbfc75210a4c0a35e5b32283e9f0ed09ae50a88182883d386a5b808dc"
+  },
+  "verification_note": "Re-verified 2026-12-10: pooled policy means, baseline means, gain_vs_raw_pct, SHA256 of 3 artifacts and telemetry exit/foreign flags all match the raw JSON. Stale repeat-count labels in SUMMARY.md section 23 corrected; numbers were already consistent."
+}

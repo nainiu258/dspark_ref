@@ -1,0 +1,316 @@
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\input{data_tables}
+
+\title{Graph-Aware Online Calibration for Cost-Efficient Speculative Decoding}
+\author{Anonymous ACL submission}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Confidence-scheduled speculative decoding avoids low-return target verification, but its realized efficiency depends jointly on probability estimation, verification cost, and execution shape. We study these interactions in DSpark and implement graph-aware calibrated verification (GACV): online position-wise bias correction, an empirical token/KV cost model, inexpensive GPU calibration kernels, and a completion-oriented budget policy. Our selected configuration, GACV-1024, adds exactly one 1024-token FULL CUDA graph to the existing capture grid rather than restricting all decode verification to 512 tokens. In a Qwen3-8B/H100 case study with 128 requests, two independent initializations per configuration yield a \IndependentGain{} decode-equivalent rate advantage over a 512-token cap. A further 40-measurement same-engine comparison reduces this advantage to \PairedGain{}, despite fewer decoding steps. The larger graph increases total capture memory by approximately 0.75\,GiB. Supporting experiments show that kernel fusion reduces measured calibration overhead by \FusionReduction{}, while more accurate confidence or cost estimates alone do not guarantee faster decoding. We present a reproducible, narrowly scoped systems analysis, not an end-to-end serving or quality-equivalent speedup claim.
+\end{abstract}
+
+\section{Introduction}
+Autoregressive language models repeatedly execute a target network to generate successive tokens. Speculative decoding amortizes this work by proposing candidates with a cheaper draft model and verifying a prefix with the target \citep{leviathan2023speculative,chen2023speculative}. Longer proposals are useful only when their expected accepted output compensates for their drafting and verification cost. Under concurrent execution, the value of an additional verified token also depends on the request count, accumulated key/value (KV) context, and the engine's execution regime.
+
+DSpark couples a parallel draft backbone with a lightweight sequential head and confidence-scheduled verification \citep{cheng2026dspark}. Its conditional confidence estimates determine prefix survival, and an engine-specific cost profile guides verification allocation. This design already addresses load-aware verification and confidence calibration. Our work does not introduce these ideas anew. Instead, we investigate a practical question: \emph{how should online corrections, empirical cost modeling, and CUDA-graph boundaries be combined without spending their savings on implementation overhead or additional decode steps?}
+
+Three effects complicate this question. First, calibrating each position does not ensure that cumulative prefix-survival estimates are calibrated. Second, a budget maximizing expected tokens per unit cost need not minimize the number of engine iterations: changing request-wise allocation can slow the last request. Third, reducing the number of iterations can increase cumulative GPU cost when larger verification batches fall outside captured FULL graphs. Thus, verification volume, iteration count, and total decode cost are distinct quantities.
+
+We implement graph-aware calibrated verification (GACV) as experimental runtime extensions to a local vLLM checkout. The selected configuration, \textbf{GACV-1024}, combines fused online calibration and a fitted verification cost model with a minimum-prefix/low-concurrency completion policy and exactly one additional 1024-token target FULL graph. The alternative, \textbf{Cap512}, uses the same completion policy but restricts pure-decode target tokens to 512. We compare them against the completion policy without either intervention.
+
+Our contributions are deliberately scoped:
+\begin{itemize}
+    \item An implementation that couples online conditional-confidence correction with empirical target token/KV costs, while reducing measured calibration overhead from \ReferenceCalibration{} to \FusedCalibration{}\,ms per step in a matched 64-request implementation comparison.
+    \item A controlled study of capping verification versus adding one larger FULL graph, including actual capture-plan checks, cumulative cost decomposition, and same-engine replication.
+    \item An analysis separating conditional confidence, prefix survival, completed-request iterations, and GPU decode cost. The graph extension's small measured advantage and additional memory cost are reported rather than obscured by a broad speedup claim.
+\end{itemize}
+
+\section{Background and Problem Definition}
+\label{sec:background}
+At step $t$, let $R_t$ requests be active, each with up to $K=7$ draft candidates. Let $c_{r,j}$ estimate the probability of accepting draft position $j$, conditional on accepting its preceding prefix. Predicted survival is
+\begin{equation}
+    S_{r,j}=\prod_{i=1}^{j} c_{r,i}, \qquad S_{r,0}=1.
+\end{equation}
+This is a chain-rule construction using estimated conditional probabilities, not an assumption that draft positions are independent. If $\ell_r$ candidates are verified, predicted output, including one correction or bonus token, is
+\begin{equation}
+    \widehat{Y}(\boldsymbol\ell)
+    =\sum_{r=1}^{R_t}\left(1+\sum_{j=1}^{\ell_r}S_{r,j}\right).
+    \label{eq:yield}
+\end{equation}
+For a pure-decode batch, the target token count is $B=R_t+\sum_r\ell_r$. The real implementation separately tracks mandatory non-draft tokens, rather than assuming this identity for prefill or mixed batches.
+
+In the idealized speculative-sampling algorithm, target verification preserves the target distribution \citep{leviathan2023speculative,chen2023speculative}. Our extensions change admission and calibration, not the verifier's acceptance rule or target weights. Nevertheless, differing execution shapes can change floating-point results and greedy output trajectories. We therefore distinguish this algorithmic property from an empirically established quality-equivalence claim; the latter is not established by our default FP8 measurements.
+
+We minimize \emph{cumulative measured decode cost}, not iterations alone. If a policy executes $T$ steps with costs $C_t$, then $C_{\mathrm{decode}}=\sum_{t=1}^{T}C_t$. A smaller $T$ need not imply a smaller sum. DSpark still generates its full seven-position proposal after target admission is reduced; pruning saves target work, but does not proportionally shrink the draft backbone.
+
+\section{Graph-Aware Calibrated Verification}
+\label{sec:method}
+\subsection{Online Conditional Bias Correction}
+Let $A_r$ be the number of accepted drafts and $\ell_r$ the verified prefix length. The conditional training observations are accepted positions $j\leq A_r$ and, when $A_r<\ell_r$, the first rejection at $j=A_r+1$. The former have label one and the latter label zero. Positions after rejection are not treated as additional conditional failures, because their conditioning prefix was not reached. If all $\ell_r$ admitted candidates are accepted, unverified suffix positions are censored rather than labeled zero.
+
+For each depth $j$, we maintain a cumulative residual sum $D_j$, observation count $N_j$, and bias $b_j$. For newly observed labels $y$ with raw confidence $c$,
+\begin{align}
+D_j &\leftarrow D_j+\sum_{\mathcal O_j}(c-y),\quad
+N_j\leftarrow N_j+|\mathcal O_j|,\\
+b_j &\leftarrow b_j+\eta\left(\frac{D_j}{N_j}-b_j\right),\\
+\widetilde c_{r,j}&=\operatorname{clip}(c_{r,j}-b_j,0,1),
+\label{eq:bias}
+\end{align}
+where $\eta=0.05$, and the update is skipped until $N_j>0$. Bias and accumulators start at zero. This inexpensive offset estimator is not a temperature-scaled classifier or a formal online regret-minimizing learner. It accumulates history throughout warmup and measured repeats; consequently, it may respond slowly to a nonstationary traffic shift. We make no convergence or distribution-shift robustness claim.
+
+Calibration uses the verifier outcome before the next proposal. Budget planning retains the engine's delayed CPU confidence path to avoid introducing a per-step device synchronization, while request-wise admission uses the current calibrated proposal scores. Delayed budget probabilities and current proposal probabilities are therefore not interchangeable in diagnostic evaluation.
+
+\subsection{Empirical Verification Costs}
+\label{sec:cost}
+Let $V$ be the sum of active requests' computed context lengths, divided by 1000. For captured FULL execution, let $P(B)$ be the smallest compatible captured token bucket covering $B$. We estimate target verification cost by
+\begin{equation}
+\begin{gathered}
+\widehat C_v(B,V)=
+\\
+\begin{cases}
+\alpha_F+\beta_FP(B)+\gamma_FV,&\text{FULL},\\
+\alpha_N+\beta_NB+\gamma_NV,&\text{non-FULL}.
+\end{cases}
+\end{gathered}
+\label{eq:cost}
+\end{equation}
+The non-FULL designation need not mean that no portion of the model uses graphs. We verify the actual runtime mode rather than inferring it solely from the scheduled token count.
+
+Nonnegative coefficients are fitted once from existing measured traces and remain fixed online. Separating token work from total KV context addresses a confound in a one-dimensional token-cost table: two batches with the same token count can have different request counts and total context. The objective includes a startup-profiled draft cost $\widehat C_{\mathrm{draft}}(R_t)$ and a small calibration allowance:
+\begin{equation}
+    F(B)=\frac{\widehat Y(B)}{
+    \widehat C_v(B,V)+
+    \widehat C_{\mathrm{draft}}(R_t)+0.02}.
+    \label{eq:efficiency}
+\end{equation}
+All costs in this expression are milliseconds. The 0.02-ms allowance approximates fused calibration; it is not a substitute for counting the full measured calibration and additional admission overhead in evaluation. No wall-time residual is included.
+
+For a fixed feasible budget, we prioritize draft prefix extensions by calibrated survival. The completion policy first reserves $\min(2,K_r)$ available candidates per request, then ranks the remaining extensions. Prefix-consistent allocation and stable ties are retained. This floor avoids repeatedly advancing some requests by only the mandatory target token, but it is a heuristic rather than a guarantee of fewer batch iterations.
+
+\subsection{Completion-Oriented Budget Selection}
+Let $B^*$ maximize Equation~\ref{eq:efficiency} over feasible candidate budgets. Rather than always choosing $B^*$, the completion policy selects the largest feasible budget satisfying
+\begin{equation}
+    F(B)\geq \frac{F(B^*)}{1+\delta},\qquad \delta=0.01.
+    \label{eq:slack}
+\end{equation}
+Since predicted yield increases with admitted prefix length, this chooses more predicted progress when estimated efficiency is nearly tied. When at most 32 requests remain active, the policy verifies all available candidates, subject to any hard cap and existing logits-buffer constraints. These choices favor completion, but can increase verification work.
+
+The alternative Cap512 restricts \emph{total target tokens}, including mandatory non-draft tokens, to 512 before budget optimization. The tail rule cannot bypass this bound. A cap that cannot fit the reserved floor is rejected explicitly. Prefill and mixed steps are not truncated by this decode-only control. With 128 requests, one mandatory token and two reserved drafts require 384 tokens, leaving 128 additional slots under Cap512.
+
+\subsection{A Single Larger FULL Graph}
+\label{sec:graph}
+The original target capture grid contains 28 FULL token buckets with a maximum of 512. GACV-1024 retains them and adds \emph{only} a 1024-token bucket. It does not add 640, 768, or 896 buckets, and it leaves the piecewise and draft capture plans unchanged. A pure-decode batch with 513--1024 target tokens is consequently priced and executed with 1024-token padding, if otherwise compatible.
+
+The graph extension is implemented by a scoped runtime hook on the adaptive target token grid, installed before model initialization. The experiment records planned and captured descriptors and checks that the target FULL count changes from 28 to 29. Dispatch records also confirm that the larger admitted batches replay FULL graphs. The fitted coefficients were trained with FULL coverage at or below 512; applying them at 1024 is explicitly an extrapolation, not a newly fitted model.
+
+Ending a batch does not disable FULL execution. In particular, 32 requests with all seven drafts require at most $32\times8=256$ target tokens. With 64 requests, even full verification reaches only 512. The boundary is determined by capture compatibility, not by whether a step is one of the last iterations.
+
+\subsection{Low-Overhead Implementation}
+The initial online calibration implementation launches multiple PyTorch operations and copies capacity state. We replace it with two Triton kernels: one updates the depth-wise residual/count/bias and diagnostic accumulators, and one publishes calibrated confidence and scatters request state. The verified cap is read from the existing logits-offset metadata, avoiding a separate capacity copy. We also eliminate a redundant call to the original CPU budget optimizer before computing the fitted budget. Kernel blocks use fixed maximum capacity to avoid specializing on new tail-batch sizes.
+
+The minimum-prefix policy adds a separate admission operation. Its full measured GPU interval is conservatively included as added overhead. Thus, the selected policy does not inherit the earlier two-kernel calibration number as its entire overhead cost. All algorithm extensions live in external experiment scripts and runtime patches; the paper does not present them as changes merged into upstream vLLM.
+
+\section{Experimental Design}
+\label{sec:setup}
+\paragraph{Model and workload.}
+We use Qwen3-8B \citep{yang2025qwen3} with a seven-token DSpark drafter in a local editable vLLM installation \citep{kwon2023pagedattention}, on one NVIDIA H100 80-GB GPU. Target weights are BF16 and the KV cache is FP8. The maximum model length is 4096, the scheduler token budget is 8192, GPU memory utilization is 0.8, and the maximum request count equals the tested concurrency.
+
+The workload consists of 120 prompt variants derived from 30 LongBench v2 examples \citep{bai2024longbench}. Contexts are shortened to approximately 1800, 2400, 3000, and 3600 tokens while preserving the prompt framing, and the Qwen3 chat template disables thinking. The mean is approximately 2700 tokens. This is a \emph{derived systems workload}, not an official LongBench v2 accuracy evaluation. Requests cycle through these variants when the count exceeds 120; the variants are not statistically independent tasks. Primary experiments use offset 60, with 128 requests, greedy decoding, ignored EOS, and exactly 200 output tokens per request.
+
+\paragraph{Primary comparisons.}
+We compare the completion policy with its default graph grid, Cap512, and GACV-1024. All share online calibration, fitted costs, minimum prefix two, tail threshold 32, and efficiency slack 1\%. Each configuration has two fresh initializations and five measured repeats after warmup, with the configuration order reversed for the second sequence: 30 measurements in total. Repeats share an engine and evolving calibration state and are not independent initialization samples.
+
+We then perform two same-engine replications, each with four five-repeat policy blocks. The first order is Cap512/GACV-1024/GACV-1024/Cap512; the second reverses it. Bias accumulators reset before each block's warmup. Both policies share the model, startup profile, and captured graphs; Cap512 has the 1024 graph allocated but never uses it. These 40 measurements isolate admission/execution differences more closely, while the separate-initialization comparison measures deployment memory cost. GPU process and status samples approximately every two seconds show no observed competing process on the measured GPU in these clean replications.
+
+\paragraph{Measurement.}
+CUDA events delimit target forward, draft proposal, and all added calibration/admission intervals. The draft proposal interval includes draft-side preparation and any fused sampling within the proposal; it is not pure backbone time. We exclude prefill/mixed steps, empty calls, independent target sampling, CPU budget selection, inter-step scheduling, and initialization/capture. Event intervals can include GPU idle gaps caused by host launches, so they are not sums of kernel durations. We report both per-step and cumulative costs. The decode-equivalent rate is
+\begin{equation}
+    Q=\frac{128\times200\times1000}
+    {\operatorname{mean}(C_{\mathrm{decode}})}.
+\end{equation}
+This fixed-quota metric is not serving throughput, wall time, time to first token, or inter-token latency. Reported standard deviations are descriptive; we do not treat repeated request steps or engine repeats as independent significance samples.
+
+\section{Results and Analysis}
+\label{sec:results}
+\subsection{Verification Cap versus Graph Extension}
+Table~\ref{tab:graphs} presents the separate-initialization comparison. Both interventions achieve 100\% FULL execution for measured pure-decode steps. GACV-1024 improves the decode-equivalent rate over Cap512 by \IndependentGain{}, saving approximately 10.36\,ms per 25,600-token quota. Its two initialization-specific gains are 0.301\% and 0.708\%. Cap512 itself improves the rate over the unmodified completion policy by 0.350\%, compared with 0.856\% for GACV-1024.
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Configuration & Decode ms ($\pm$ std) & Decode steps & FULL (\%) & Equivalent tok/s\\
+\midrule
+\GraphRows
+\bottomrule
+\end{tabular}
+\caption{Primary 128-request comparison: two independent initializations per configuration, five repeats each. All rows use the same completion policy; only the target cap and FULL grid differ. FULL denotes target graph execution, not a full active-request batch. Standard deviations do not establish statistical significance.}
+\label{tab:graphs}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar stacked, width=0.96\columnwidth, height=4.7cm,
+    ymin=0, ymax=2400, ylabel={Cumulative decode cost (ms)},
+    symbolic x coords={control,cap512,graph1024},
+    xtick=data, xticklabels={Default,Cap512,GACV-1024},
+    tick label style={font=\scriptsize}, label style={font=\small},
+    bar width=13pt, ymajorgrids=true, grid style={gray!20},
+    legend style={font=\scriptsize,at={(0.5,1.02)},anchor=south},
+    legend columns=3,
+]
+\edef\targetplot{\noexpand\addplot+[fill=blue!55,draw=blue!70] coordinates {\TargetCoords};}
+\targetplot
+\edef\draftplot{\noexpand\addplot+[fill=orange!65,draw=orange!80] coordinates {\DraftCoords};}
+\draftplot
+\edef\calplot{\noexpand\addplot+[fill=gray!60,draw=gray!80] coordinates {\CalibrationCoords};}
+\calplot
+\legend{Target,Draft,Added}
+\end{axis}
+\end{tikzpicture}
+\caption{Primary cost decomposition, with a zero-based vertical axis. Added calibration/admission is below 3\,ms and visually small. Nearly equal totals emphasize the limited effect of the graph extension; exact values are available in the artifacts.}
+\label{fig:cost}
+\end{figure}
+
+The larger graph does not simply replay the default policy's original work more quickly. Changing the padding model also changes the selected budget. GACV-1024 uses its larger graph only three times per measured run, with 1024 actual target tokens on each occasion, whereas the default completion policy has approximately 7.7 non-FULL steps. Graph execution and verification decisions therefore change together. For the larger graph, mean absolute verification prediction error is approximately 1.50 and 1.75\,ms in the two initializations, consistent with treating the cost estimate as an extrapolation.
+
+\subsection{Same-Engine Replication}
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Configuration & Target ms & Draft ms & Added overhead ms & Total decode ms & Steps\\
+\midrule
+\PairedRows
+\bottomrule
+\end{tabular}
+\caption{Clean same-engine replications, pooled over 20 repeats per policy across two engines. Both have the larger graph captured; only GACV-1024 uses it. Added overhead includes the minimum-prefix admission interval.}
+\label{tab:paired}
+\end{table*}
+Table~\ref{tab:paired} narrows the observed advantage to \PairedGain{}: approximately \PairedSaved{}\,ms. The two initialization-level advantages are 0.063\% and 0.240\%. GACV-1024 executes approximately 0.95 fewer steps and saves 8.24\,ms of draft cost, but target verification costs 5.28\,ms more. Added calibration/admission costs decrease by approximately 0.16\,ms. Fewer steps are thus helpful only after accounting for their higher target cost.
+
+An earlier same-engine run exhibited large per-repeat spikes, approximately 2051--2989\,ms, and another process was observed on the GPU. We retain this run as an excluded artifact, rather than using its reversed ranking to support either method. The clean replications have cumulative-cost standard deviations around 6--7\,ms. Their very small mean difference should be interpreted as near parity, not a decisive performance result.
+
+\subsection{Capture Memory and Practical Trade-off}
+Total capture memory increases from approximately 1.24 to 1.99\,GiB, a 0.75-GiB difference. Capture takes approximately 11--12 seconds for the smaller grid and 13 seconds with the larger graph; this startup work is excluded from decode cost. Available KV capacity remains sufficient, and the effective measurements exclude one prefill/mixed step per run, with no logged preemption or out-of-memory failure.
+
+GACV-1024 is our selected configuration because it preserves the option to make larger verification progress and is marginally faster in both clean comparisons. The evidence does not establish that its speed advantage warrants the memory increase. Cap512 remains a reasonable deployment choice when simplicity or memory headroom matters. The choice should not be advertised as a universally faster replacement.
+
+\subsection{Supporting Calibration and Cost Evidence}
+\label{sec:supporting}
+A matched 64-request implementation comparison reduces measured calibration overhead from \ReferenceCalibration{} to \FusedCalibration{}\,ms per step, a \FusionReduction{} reduction. First-run output tokens and final bias are exactly equal between reference and fused implementations in that comparison. This supports the implementation optimization, not equivalence between different verification policies.
+
+On existing held-out traces, the empirical cost model reduces target-cost mean absolute error from 5.55 to 0.41\,ms for FULL execution and from 5.35 to 1.20\,ms for non-FULL execution. These measurements validate prediction on those traces, not performance generalization to new graphs, models, or hardware.
+
+Separate full-verification diagnostics compare uncensored predicted and observed accepted length (Table~\ref{tab:survival}). Calibration removes much of the raw upward bias but becomes somewhat conservative. At 128 requests, seventh-position survival changes from 0.216 to 0.139, against an observed 0.161. At 64 requests, calibrated seventh-position survival is 0.135 versus 0.153 observed. The depth effect is therefore not uniquely a high-concurrency failure.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{rrrr}
+\toprule
+Requests & Raw predicted & Calibrated & Observed\\
+\midrule
+\SurvivalRows
+\bottomrule
+\end{tabular}
+\caption{Supporting full-verification diagnostics: mean accepted length including a bonus/correction token. These are separate diagnostic runs, not timings of GACV-1024.}
+\label{tab:survival}
+\end{table}
+
+We distinguish conditional and survival labels: early rejection determines later \emph{survival} outcomes as zero, but does not make those later positions valid conditional-training labels. If the admitted prefix is entirely accepted, unverified survival outcomes remain unknown. Metrics computed only from adaptively admitted positions are selection-biased. This distinction prevents incorrectly using censored suffixes as negative examples.
+
+\subsection{Earlier Concurrency Sweep}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{rrrrr}
+\toprule
+$R$ & Fixed-7 & Raw & CalFit & $\Delta$ vs Raw\\
+\midrule
+\ScalingRows
+\bottomrule
+\end{tabular}
+\caption{Supporting earlier sweep in decode-equivalent tok/s. CalFit uses fused calibration and fitted costs \emph{without} the completion policy or extra1024 graph. These are not GACV-1024 scaling results. Each row/variant has one initialization and five repeats, using prompt offset zero.}
+\label{tab:scaling}
+\end{table}
+Table~\ref{tab:scaling} reports an earlier component-level sweep. Fixed-7 verifies all seven drafts, Raw uses the original adaptive confidence/cost table, and CalFit adds fused bias calibration and fitted costs without minimum-prefix, tail, slack, or larger-graph changes. CalFit improves over Raw at 32--256 requests in this sweep, but loses 3.84\% at 16. Initialization-dependent profiling and FP8 trajectories limit robustness. In particular, the 3.62\% improvement at 128 is not a performance claim for the final GACV-1024 configuration, whose primary comparison uses a different prompt offset and protocol.
+
+\section{Related Work}
+Speculative sampling establishes target-consistent verification of draft tokens \citep{leviathan2023speculative,chen2023speculative}. DSpark specifically combines semi-autoregressive proposals, conditional confidence, hardware-aware prefix verification, and held-out sequential temperature scaling \citep{cheng2026dspark}. Our contribution is an online implementation and execution-boundary study within this framework, not a new draft architecture or a first confidence-scheduled verifier. We do not directly benchmark the paper's held-out temperature scaling, so no superiority over that calibration method is claimed.
+
+General post-hoc calibration methods correct predictive probabilities \citep{guo2017calibration}. The offset estimator used here is chosen for implementation cost and does not establish a new general calibration theory. vLLM's memory management and batching infrastructure \citep{kwon2023pagedattention} provide the setting in which verification batch shape and KV context interact. Our measurements show why an empirical token/KV model and actual graph-compatible padding matter together, while leaving broader serving-system throughput evaluation to future work.
+
+\section{Conclusion}
+GACV combines low-overhead online confidence correction with empirical verification costs and graph-compatible budget selection. In our selected 128-request configuration, adding one 1024-token FULL graph is only marginally faster than enforcing a 512-token cap, including in same-engine replication, and costs approximately 0.75\,GiB of extra capture memory. The central result is a systems trade-off: better estimates, higher FULL coverage, and fewer iterations do not independently guarantee lower cumulative decode cost. Measuring all three jointly is necessary.
+
+\section*{Limitations}
+The final graph-aware configuration is evaluated on one model/drafter pair, one H100, and a short-context workload derived from only 30 underlying examples. It has not been evaluated across the earlier sweep's five concurrency levels, other graph bucket choices, distributed execution, long contexts, or independent arrival processes. Neither the small graph advantage nor the earlier CalFit improvements establish a generally superior serving method.
+
+Default FP8 output trajectories differ: relative to one primary control initialization, seven requests differ under Cap512 and six under GACV-1024; even reinitializing the control changes four requests. These counts are diagnostics, not quality metrics. Official answer accuracy, stochastic distributional validation, and task-level output equivalence remain unmeasured. Prior exact-output checks for kernel fusion cannot substitute for them.
+
+A cross-model check does not reproduce the gain. On Gemma4-12B with its matched seven-token DSpark drafter, we rebuilt the tokenizer-matched workload, refitted the nonnegative token/KV cost model on Gemma4-specific traces including a real 1024-token FULL graph, and ran a clean same-engine paired comparison (\texttt{raw}/\texttt{zero}/\texttt{yield}/\texttt{yield}/\texttt{raw}, three repeats per block; FP8 target KV and BF16 draft KV to respect an H100 noncausal-FP8 attention accuracy guard). Raw adaptive verification is fastest: fused calibration plus the refitted cost is $0.25$\% slower, and the complete completion-oriented method with the extra graph is $1.38$\% slower, with essentially unchanged step counts. Kernel traces show heterogeneous Gemma4 attention head dimensions and FA4 kernels raising attention share, so the estimated optimum selects expensive verification shapes without increasing accepted tokens. Thus the calibrated cost--benefit relationship learned on Qwen3-8B DSpark does not transfer to this architecture; we report this as a negative result rather than a generalization claim, and do not claim cross-model superiority.
+
+The online estimator uses selectively observed conditional labels and cumulative history. It is neither unbiased for every unobserved suffix nor demonstrated to track nonstationary traffic. The fixed cost fit has limited training coverage, and its 1024 prediction is extrapolated. Empirical efficiency constraints do not bound actual cost, starvation, or the last request's completion steps. Reported rates exclude important serving costs. Initial primary runs lack continuous competing-process telemetry; the clean paired replications add sampled monitoring, not an exclusive-GPU guarantee. Submission-strength conclusions would require broader models, task accuracy, complete serving metrics, and more independent initialization samples.
+
+\section*{Ethical Considerations}
+This study concerns inference resource use rather than content generation or a new model capability. Shortened benchmark contexts should not be confused with faithful task evaluation. No energy or emissions reduction is claimed from GPU timing alone. Existing model and dataset licensing obligations remain applicable. AI assistance was used to organize analysis and draft the manuscript; human authors must verify all evidence, attribution, and venue-specific disclosure requirements before submission.
+
+\bibliography{references}
+
+\appendix
+\section{Reproducibility and Artifact Mapping}
+\label{app:repro}
+The manuscript's numeric rows are generated from saved JSON measurements by \nolinkurl{build_tables.py}, which checks primary output quotas, acceptance bounds, per-step timer sums, the cap, larger-graph replay, and clean-run telemetry. \nolinkurl{evidence_manifest.json} records source SHA256 values. Runtime extensions are in \nolinkurl{run_concurrency.py} and \nolinkurl{run_gpu_calib.py}; the fitted coefficients remain in \nolinkurl{cost_fit_short.json}.
+
+\paragraph{Primary artifact.}
+\nolinkurl{graph_compare_summary.json} maps all three primary configurations to raw results. For independent initializations, names combine the prefix \nolinkurl{graph_compare_}, a configuration label (control, cap512, or graph1024), initialization a or b, and the suffix \nolinkurl{_128.json}. Clean replications use the prefix \nolinkurl{graph_compare_paired_clean_}, initialization a or b, and the same suffix, with corresponding telemetry. The excluded preliminary paired run remains separately identified.
+
+\paragraph{Supporting artifacts.}
+\nolinkurl{optcal_summary.json} contains the fusion comparison; \nolinkurl{survival_diag_summary.json} contains full-verification diagnostics. \nolinkurl{original_compare_summary.json} contains the earlier CalFit sweep and is never relabeled as GACV-1024.
+
+\paragraph{Cost coefficients.}
+For Equation~\ref{eq:cost}, let $\boldsymbol\theta_m=(\alpha_m,\beta_m,\gamma_m)$. The coefficients are
+\begin{align*}
+\boldsymbol\theta_F&=(\FullCoefficients),\\
+\boldsymbol\theta_N&=(\NonFullCoefficients).
+\end{align*}
+Time is in ms and $V$ is in thousands of context tokens. FULL training has 24 samples and 58 non-FULL samples; the recorded FULL training limit is 512. The coefficients are fixed, and the 1024 extension does not retrain them.
+
+\paragraph{Selected configuration.}
+Invoke \nolinkurl{run_concurrency.py} with adaptive mode, 128 requests and maximum sequences, FP8 KV, 200 output tokens, five repeats, prompt offset 60, and the common model/batching settings in Section~\ref{sec:setup}. Enable online and fused calibration with rate 0.05, decode-only cost fitting, calibration allowance 0.02\,ms, minimum drafts two, tail threshold 32, slack 0.01, and \nolinkurl{--extra-target-full-capture-token} $1024$. Enable \nolinkurl{--record-graph-plan}; do not provide a survival-correction profile. For Cap512, omit the extra capture flag and set \nolinkurl{--decode-target-token-cap} $512$. Same-engine checks use the extra graph plus alternating \texttt{cap512} and \texttt{yield} policy blocks.
+
+\section{Supplementary Cumulative Costs}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{rrrr}
+\toprule
+Requests & Fixed-7 ms & Raw ms & CalFit ms\\
+\midrule
+\ScalingTimeRows
+\bottomrule
+\end{tabular}
+\caption{Cumulative decode costs corresponding to the supporting sweep in Table~\ref{tab:scaling}. Output quotas differ across request counts, so absolute totals are not cross-concurrency efficiency comparisons.}
+\end{table}
+The runtime regression suite reports 26 passing adaptive-verification tests. Additional cap checks cover 48 feasible depth/request combinations, prefill exemption, and rejection of infeasible minimum-prefix settings. These checks establish implementation behavior within the tested cases, not statistical performance or model quality. A final deployment study should include matched raw and fixed-verification baselines for GACV-1024 across independently initialized serving workloads.
+
+\end{document}

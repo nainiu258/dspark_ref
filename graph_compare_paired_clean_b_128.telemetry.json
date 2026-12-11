@@ -1,0 +1,382 @@
+{
+  "child_pid": 2877200,
+  "exit_code": 0,
+  "samples": [
+    {
+      "timestamp": 1795514084.4448867,
+      "pids": [],
+      "gpu_status": "1, 0, 345, 78.36"
+    },
+    {
+      "timestamp": 1795514084.741659,
+      "pids": [],
+      "gpu_status": "1, 0, 345, 78.02",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514087.2381785,
+      "pids": [],
+      "gpu_status": "1, 0, 345, 77.23",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514089.6239238,
+      "pids": [],
+      "gpu_status": "1, 0, 345, 76.98",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514092.0018325,
+      "pids": [],
+      "gpu_status": "1, 0, 345, 76.64",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514094.4800317,
+      "pids": [],
+      "gpu_status": "1, 0, 345, 76.30",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514096.9110363,
+      "pids": [],
+      "gpu_status": "1, 0, 345, 76.29",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514099.3078563,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "2211, 0, 1980, 134.02",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514101.7200677,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "16567, 10, 1980, 134.43",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514104.065495,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "16567, 8, 1980, 134.13",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514106.6708446,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "21731, 0, 1980, 134.82",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514109.0351162,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "19251, 0, 1980, 136.12",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514111.3902225,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "19777, 16, 1980, 206.93",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514113.7704835,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "19941, 6, 1980, 162.32",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514116.105791,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "21365, 16, 1980, 201.53",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514118.4935877,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "22569, 98, 1980, 459.48",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514120.8741412,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "23945, 99, 1755, 658.89",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514123.2522144,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "21841, 0, 1980, 145.83",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514125.6744876,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "65537, 99, 1980, 610.70",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514128.01386,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1710, 692.83",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514130.3697217,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 99, 1485, 694.51",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514132.791834,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 79, 1845, 676.90",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514135.2737365,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1785, 605.66",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514137.7153192,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1755, 601.04",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514140.0886781,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1800, 586.96",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514142.6242707,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1770, 589.55",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514144.9436448,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1725, 583.91",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514147.3859444,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1770, 583.59",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514149.7167664,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 52, 1785, 577.29",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514152.4132502,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1755, 588.68",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514154.6875207,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1755, 576.02",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514157.0190425,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 92, 1770, 577.06",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514159.3676224,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 90, 1905, 592.14",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514161.746509,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 35, 1815, 612.68",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514164.0443861,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 20, 1965, 632.62",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514166.4221067,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1965, 671.35",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514168.8386729,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 94, 1965, 638.86",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514171.140756,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1845, 686.16",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514173.481787,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1635, 685.44",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514175.8518245,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1680, 688.66",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514178.209744,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1725, 690.01",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514180.571908,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1740, 690.70",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514182.9112775,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1770, 689.26",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514185.1894739,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1755, 690.99",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514187.6524725,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1770, 690.94",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514189.9663815,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "66913, 100, 1755, 692.46",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514192.3177855,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "20937, 0, 1980, 143.02",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514194.6164782,
+      "pids": [
+        2877200
+      ],
+      "gpu_status": "1207, 0, 1980, 140.10",
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1795514196.952739,
+      "pids": [],
+      "gpu_status": "1, 0, 1980, 142.49",
+      "foreign_pids": []
+    }
+  ],
+  "foreign_process_observed": false
+}

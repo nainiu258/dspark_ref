@@ -1,0 +1,166 @@
+{
+  "gpu": 0,
+  "child_pid": 1057252,
+  "exit_code": 1,
+  "foreign_observed": true,
+  "samples": [
+    {
+      "timestamp": 1796012071.8500104,
+      "pids": [],
+      "foreign_pids": [],
+      "memory_used_mib": 1,
+      "utilization": 0
+    },
+    {
+      "timestamp": 1796012078.3318162,
+      "pids": [],
+      "foreign_pids": [],
+      "memory_used_mib": 4,
+      "utilization": 0
+    },
+    {
+      "timestamp": 1796012083.9734402,
+      "pids": [],
+      "foreign_pids": [],
+      "memory_used_mib": 4,
+      "utilization": 0
+    },
+    {
+      "timestamp": 1796012090.3063636,
+      "pids": [],
+      "foreign_pids": [],
+      "memory_used_mib": 4,
+      "utilization": 0
+    },
+    {
+      "timestamp": 1796012095.744469,
+      "pids": [],
+      "foreign_pids": [],
+      "memory_used_mib": 61,
+      "utilization": 0
+    },
+    {
+      "timestamp": 1796012100.1320436,
+      "pids": [
+        1057695,
+        1057252
+      ],
+      "foreign_pids": [
+        1057695
+      ],
+      "memory_used_mib": 29245,
+      "utilization": 8
+    },
+    {
+      "timestamp": 1796012104.5535147,
+      "pids": [
+        1057695,
+        1057252,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 62071,
+      "utilization": 11
+    },
+    {
+      "timestamp": 1796012109.1629817,
+      "pids": [
+        1057695,
+        1057252,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 62027,
+      "utilization": 9
+    },
+    {
+      "timestamp": 1796012113.2126617,
+      "pids": [
+        1057695,
+        1057252,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 62027,
+      "utilization": 5
+    },
+    {
+      "timestamp": 1796012116.7596078,
+      "pids": [
+        1057695,
+        1057252,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 63947,
+      "utilization": 0
+    },
+    {
+      "timestamp": 1796012120.2197618,
+      "pids": [
+        1057695,
+        1057252,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 79771,
+      "utilization": 1
+    },
+    {
+      "timestamp": 1796012123.5851674,
+      "pids": [
+        1057695,
+        1057252,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 80265,
+      "utilization": 13
+    },
+    {
+      "timestamp": 1796012127.6915011,
+      "pids": [
+        1057695,
+        1057252,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 64971,
+      "utilization": 0
+    },
+    {
+      "timestamp": 1796012131.0447683,
+      "pids": [
+        1057695,
+        1059662
+      ],
+      "foreign_pids": [
+        1057695,
+        1059662
+      ],
+      "memory_used_mib": 2901,
+      "utilization": 0
+    }
+  ]
+}

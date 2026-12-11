@@ -1,0 +1,71 @@
+{
+  "note": "Trace absolute per-step durations include profiler overhead and are not throughput measurements; compare relative kernel mix and budget shapes only.",
+  "qwen": {
+    "source": "trace_gacv1024_decode128.json",
+    "reqs": 128,
+    "steps": 10,
+    "kernel_ms": 318.08,
+    "target_ms": 238.3,
+    "draft_ms": 71.7,
+    "gemm_pct": 52.9,
+    "attention_pct": 39.1,
+    "padded_distribution": [
+      "1024 x2",
+      "512 x8"
+    ],
+    "graph_mode": "all FULL"
+  },
+  "gemma4": {
+    "source": "trace_gemma4_gacv_decode128_full3.json",
+    "reqs": 128,
+    "steps": 10,
+    "kernel_ms": 1073.01,
+    "target_ms": 812.38,
+    "draft_ms": 124.42,
+    "gemm_pct": 43.6,
+    "attention_pct": 48.6,
+    "padded_distribution": [
+      "2385 x1 NONE",
+      "1024 x5 FULL",
+      "512 x4 FULL"
+    ],
+    "flash_attn_fa4_kernel_ms": 58.15,
+    "largest_gemm_tile": "nvjet_sm90_tst_320x128_64x3_1x2_h_bz_coopB_TNT 232.5ms"
+  },
+  "findings": [
+    "Qwen budget stays in captured buckets: 1024x2+512x8; all FULL. Gemma4 selects 5x1024 plus one 2385-token non-captured eager step; attention share rises from39.1% to48.6%.",
+    "Gemma4 1024-graph steps are highly variable (71-231ms under profiler) while its 512 steps are stable ~54ms; Qwen 1024 steps are stable ~41ms vs 512~30ms.",
+    "Gemma4 introduces FA4 cutlass FlashAttention forward kernel and larger GEMM tiles not seen in Qwen trace; target verification cost grows superlinearly with budget.",
+    "Cost fit has low MAE near measured shapes, but budget decisions push Gemma4 into a regime where verification is expensive and acceptance gain is negligible (accepted nearly constant across raw/zero/yield), so no throughput gain.",
+    "Failed trace attempts v1/v2/v3 are kept as debugging artifacts; v4 was 93-req tail, full3 is the valid 128-req comparison."
+  ],
+  "validated": "Qwen 128-req 10 steps; Gemma4 full3 128-req 10 steps; both CPU+CUDA events, calibration/draft/sampling annotated; no external GPU process during capture (GPU0 idle, util0).",
+  "verify_2385_explanation": {
+    "source_run": "trace_gemma4_gacv_decode128_full3.run.json",
+    "step": 2,
+    "decomposition": "num_target_tokens(2385) = non_draft(1636) + budget(749); scheduled=749",
+    "why": "This is a mixed step (pure_decode=False), the first decode step after chunked-prefill residue. non_draft tokens are mandatory target inputs (prefill/continuation tokens) that get_num_tokens cannot trim; only the draft budget (749) is chosen by the cost model. 1636+128*7=2532 near the 2385 depending on per-req non-draft; measured value 1636.",
+    "graph": "2385 exceeds the captured max 1024, so this step runs with graph_mode=NONE (eager); it is not the cost model choosing a large verification budget.",
+    "pure_decode_steps": "From step3 onward, non_draft=128 (one per request), budget=896 (max 7 drafts/req), target=1024=FULL captured; no non-captured shape in pure decode.",
+    "implication": "The expensive non-captured 2385 step is caused by chunked-prefill boundary at this particular step ordering, not by our fitted budget policy. The 5x1024 FULL steps are the budget policy (budget=896=max drafts), also present in raw whenever full verification is chosen.",
+    "correction": "Earlier wording \"Gemma4 budget selects 5x1024 plus one 2385 eager step\" is imprecise: 1024 steps are budget=scheduled=896 max drafts, and 2385 is mandatory non_draft+budget on a mixed step."
+  },
+  "correction_prefill_in_kernel_stats": {
+    "error": "Initial kernel comparison included Gemma4 mixed steps 0-1 (target 8192 and 2385 with prefill residue) in decode kernel totals, while Qwen trace had only pure-decode steps. This was an unfair comparison.",
+    "performance_experiment_impact": "NONE. run_concurrency.py:771 filters decode=[row for row in DECODE_ROWS if row[\"pure_decode\"]]; all reported Gemma4 raw/zero/yield numbers exclude prefill/mixed. Negative result stands.",
+    "fair_kernel_comparison": {
+      "qwen_10_pure_decode_steps": {
+        "kernel_ms": 286.27,
+        "gemm_pct": 52.0,
+        "attention_pct": 39.9
+      },
+      "gemma4_8_steps_excluding_mixed_0_1": {
+        "kernel_ms": 554.58,
+        "gemm_pct": 39.0,
+        "attention_pct": 51.2
+      },
+      "remaining_caveat": "Gemma4 pure-decode 1024-graph fwd varies 54-212ms under profiler (JIT/overhead); trace absolute times are not performance measurements. Only relative kernel mix is used."
+    },
+    "verification_of_2385": "step2 is mixed: target=2385=non_draft(1636)+budget(749); non_draft is mandatory prefill residue, not chosen by the cost model. Excluded from decode."
+  }
+}

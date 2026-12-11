@@ -31,6 +31,7 @@ from vllm.utils.gpu_sync_debug import gpu_sync_allowed
 from vllm.v1.worker.gpu.async_utils import stream
 from vllm.v1.worker.gpu.spec_decode.adaptive_verification import (
     AdaptiveVerificationManager,
+    _count_survival_at_least,
 )
 from vllm.v1.worker.gpu.spec_decode.dspark.speculator import DSparkSpeculator
 
@@ -66,15 +67,22 @@ def _ensure_state(device, max_reqs: int) -> None:
 HISTOGRAM = None
 BRIER_SUM = None
 CAL_PUBLISH = None
+SURVIVAL_CONFIG = None
+SURVIVAL_ENABLED = False
+SURVIVAL_OFFSET = None
 
 
 def ensure_fused_state(device, max_reqs):
-    global HISTOGRAM, BRIER_SUM, CAL_PUBLISH
+    global HISTOGRAM, BRIER_SUM, CAL_PUBLISH, SURVIVAL_OFFSET
     _ensure_state(device, max_reqs)
     if HISTOGRAM is None:
         HISTOGRAM = torch.zeros((7, 2, 10, 3), dtype=torch.float64, device=device)
         BRIER_SUM = torch.zeros((7, 2), dtype=torch.float64, device=device)
         CAL_PUBLISH = torch.empty((max_reqs, 7), dtype=torch.float32, device=device)
+    if SURVIVAL_CONFIG is not None and SURVIVAL_OFFSET is None:
+        SURVIVAL_OFFSET = torch.tensor(
+            SURVIVAL_CONFIG["offset"], dtype=torch.float32, device=device
+        )
 
 
 @triton.jit(do_not_specialize=["n"])
@@ -168,6 +176,43 @@ def _publish_fused_kernel(
     tl.store(out_ptr + offsets, cal, mask)
 
 
+@triton.jit(do_not_specialize=["n"])
+def _publish_survival_kernel(
+    probs_ptr,
+    idx_ptr,
+    raw_ptr,
+    cal_ptr,
+    bias_ptr,
+    offset_ptr,
+    out_ptr,
+    n,
+    SCALE: tl.constexpr,
+    STRIDE: tl.constexpr,
+    BLOCK: tl.constexpr,
+):
+    rows = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    mask = rows < n
+    idx = tl.load(idx_ptr + rows, mask, other=0)
+    base_survival = tl.full((BLOCK,), 1.0, tl.float32)
+    previous = tl.full((BLOCK,), 1.0, tl.float32)
+    for j in tl.static_range(7):
+        raw = tl.load(probs_ptr + rows * STRIDE + j, mask, other=0)
+        cal = tl.minimum(tl.maximum(raw - tl.load(bias_ptr + j), 0), 1)
+        base_survival *= cal
+        clipped = tl.minimum(tl.maximum(base_survival, 1e-7), 1 - 1e-7)
+        logit = tl.log(clipped / (1 - clipped))
+        transformed = 1 / (1 + tl.exp(-(SCALE * logit + tl.load(offset_ptr + j))))
+        transformed = tl.where(base_survival == 0, 0, transformed)
+        transformed = tl.where(base_survival == 1, 1, transformed)
+        corrected = tl.minimum(previous, transformed)
+        conditional = tl.where(previous > 0, corrected / tl.maximum(previous, 1e-30), 0)
+        conditional = tl.minimum(tl.maximum(conditional, 0), 1)
+        tl.store(raw_ptr + idx * 7 + j, raw, mask)
+        tl.store(cal_ptr + idx * 7 + j, cal, mask)
+        tl.store(out_ptr + rows * 7 + j, conditional, mask)
+        previous = corrected
+
+
 def update_fused(input_batch, num_sampled):
     flags = BIAS
     if input_batch.has_prefill:
@@ -195,6 +240,22 @@ def update_fused(input_batch, num_sampled):
 
 def publish_fused(confidence_probs, input_batch):
     n = input_batch.num_reqs
+    if SURVIVAL_ENABLED:
+        _publish_survival_kernel[(triton.cdiv(n, 32),)](
+            confidence_probs,
+            input_batch.idx_mapping,
+            RAW_BY_STATE,
+            CAL_BY_STATE,
+            BIAS,
+            SURVIVAL_OFFSET,
+            CAL_PUBLISH,
+            n,
+            SCALE=SURVIVAL_CONFIG["scale"],
+            STRIDE=confidence_probs.stride(0),
+            BLOCK=32,
+            enable_fp_fusion=False,
+        )
+        return CAL_PUBLISH[:n]
     _publish_fused_kernel[(triton.cdiv(n * 7, 256),)](
         confidence_probs,
         input_batch.idx_mapping,
@@ -244,6 +305,95 @@ def summarize_fused():
             ],
         }
     return result
+
+
+@triton.jit(do_not_specialize=["num_reqs", "draft_budget"])
+def _assign_floor_kernel(
+    # [max_num_reqs, num_steps]
+    confidence_probs_ptr,
+    confidence_probs_stride,
+    # [num_reqs]
+    idx_mapping_ptr,
+    # [num_reqs]
+    capacities_ptr,
+    # [max_num_reqs * num_steps]
+    survival_ptr,
+    num_reqs,
+    draft_budget,
+    MIN_DRAFTS: tl.constexpr,
+    NUM_STEPS: tl.constexpr,
+    BLOCK_REQS: tl.constexpr,
+    BLOCK_SIZE: tl.constexpr,
+):
+    # Survival probabilities are non-negative, so their float bits order like
+    # the values; ineligible slots store -1 to rank below every real draft.
+    for start in range(0, num_reqs, BLOCK_REQS):
+        reqs = start + tl.arange(0, BLOCK_REQS)
+        mask = reqs < num_reqs
+        req_state_idx = tl.load(idx_mapping_ptr + reqs, mask=mask, other=0)
+        capacity = tl.load(capacities_ptr + reqs, mask=mask, other=0)
+        survival = tl.full([BLOCK_REQS], 1.0, tl.float32)
+        for step in tl.static_range(NUM_STEPS):
+            prob = tl.load(
+                confidence_probs_ptr + req_state_idx * confidence_probs_stride + step,
+                mask=mask,
+                other=0.0,
+            )
+            survival *= prob
+            bits = tl.where(step < capacity, survival.to(tl.int32, bitcast=True), -1)
+            bits = tl.where((step < MIN_DRAFTS) & (step < capacity), 0x7F800000, bits)
+            tl.store(survival_ptr + reqs * NUM_STEPS + step, bits, mask=mask)
+    tl.debug_barrier()
+
+    # Binary search the largest threshold that still admits draft_budget slots.
+    num_slots = num_reqs * NUM_STEPS
+    lo = 0
+    hi = 0x7F800000
+    while lo < hi:
+        mid = lo + (hi - lo + 1) // 2
+        if (
+            _count_survival_at_least(survival_ptr, num_slots, mid, BLOCK_SIZE)
+            >= draft_budget
+        ):
+            lo = mid
+        else:
+            hi = mid - 1
+    ties_left = draft_budget - _count_survival_at_least(
+        survival_ptr, num_slots, lo + 1, BLOCK_SIZE
+    )
+
+    # Admit every slot above the threshold and hand out ties in request order.
+    for start in range(0, num_reqs, BLOCK_REQS):
+        reqs = start + tl.arange(0, BLOCK_REQS)
+        mask = reqs < num_reqs
+        num_above = tl.zeros([BLOCK_REQS], tl.int32)
+        num_tied = tl.zeros([BLOCK_REQS], tl.int32)
+        for step in tl.static_range(NUM_STEPS):
+            bits = tl.load(survival_ptr + reqs * NUM_STEPS + step, mask=mask, other=-1)
+            num_above += (bits > lo).to(tl.int32)
+            num_tied += (bits == lo).to(tl.int32)
+        tied_before = tl.cumsum(num_tied, axis=0) - num_tied
+        num_taken = tl.minimum(num_tied, tl.maximum(ties_left - tied_before, 0))
+        tl.store(capacities_ptr + reqs, num_above + num_taken, mask=mask)
+        ties_left -= tl.sum(num_tied)
+
+
+def assign_with_floor(
+    confidence_probs, idx_mapping, capacities, draft_budget, survival, floor
+):
+    _assign_floor_kernel[(1,)](
+        confidence_probs,
+        confidence_probs.stride(0),
+        idx_mapping,
+        capacities,
+        survival,
+        idx_mapping.shape[0],
+        draft_budget,
+        MIN_DRAFTS=floor,
+        NUM_STEPS=confidence_probs.shape[1],
+        BLOCK_REQS=256,
+        BLOCK_SIZE=1024,
+    )
 
 
 def _install_record_confidences_hook() -> None:

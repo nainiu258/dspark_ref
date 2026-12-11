@@ -1,0 +1,263 @@
+{
+  "status": "blocked_by_external_jobs_on_reserved_gpu3",
+  "model": "/data/hf_models/gemma-4-12B-it",
+  "draft_model": "/data/hf_models/dspark_gemma4_12b_block7",
+  "target_kv": "fp8",
+  "draft_kv": "bfloat16",
+  "completed": [
+    "Gemma4 target and DSpark block7 loading and raw generation",
+    "Gemma4-tokenizer prompts",
+    "Raw cost traces at64 and128",
+    "Actual FULL1024 graph capture and raw sampling",
+    "Gemma4-specific nonnegative cost fit including1024",
+    "Fixed7 baseline128 three repetitions"
+  ],
+  "not_completed": [
+    "Complete fused calibrated method generation and validated speed comparison",
+    "Clean same-engine raw/calfit/method comparison",
+    "Fixed7 baseline64 and paired64"
+  ],
+  "raw": {
+    "64": {
+      "source": "gemma4_cost_raw_bf16draft_64.json",
+      "repeats": 2,
+      "decode_ms": 2138.5655843280256,
+      "decode_steps": 77,
+      "equivalent_tok_s": 5985.3202977742585,
+      "timing_scope": "pure decode target forward + draft proposal; excludes prefill/mixed/sampling/CPU scheduling; raw has no calibration",
+      "telemetry": "no continuous shared-process monitoring for these initial fitting runs"
+    },
+    "128": {
+      "source": "gemma4_cost_raw_bf16draft_128.json",
+      "repeats": 2,
+      "decode_ms": 3506.050458073616,
+      "decode_steps": 85,
+      "equivalent_tok_s": 7301.663312075037,
+      "timing_scope": "pure decode target forward + draft proposal; excludes prefill/mixed/sampling/CPU scheduling; raw has no calibration",
+      "telemetry": "no continuous shared-process monitoring for these initial fitting runs"
+    }
+  },
+  "cost_fit": {
+    "train_files": [
+      "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_128.json",
+      "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_64.json",
+      "/data/workspace/chenpengfei/dspark_longbench/gemma4_reserved_cost1024_128.json"
+    ],
+    "training_run": 0,
+    "heldout_run": 1,
+    "features": [
+      "constant",
+      "actual FULL-padded tokens or actual non-FULL tokens",
+      "sum_context_tokens / 1000"
+    ],
+    "wall_overhead_ms": 0.0,
+    "algorithm": "nonnegative least squares by active subsets; fixed coefficients",
+    "configs": [
+      {
+        "mode": "adaptive",
+        "model": "/data/hf_models/gemma-4-12B-it",
+        "draft_model": "/data/hf_models/dspark_gemma4_12b_block7",
+        "language_model_only": true,
+        "num_reqs": 128,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 128,
+        "gpu_util": 0.8,
+        "kv_cache_dtype": "fp8",
+        "draft_kv_cache_dtype": "bfloat16",
+        "repeat": 2,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_128.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/gemma4_short_prompts.jsonl",
+        "prompt_offset": 60,
+        "cost_diagnostics": true,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "online_calibration": false,
+        "calibration_lr": 0.05,
+        "fused_calibration": false,
+        "fit_calibration_ms": 0.0,
+        "yield_slack": 0.0,
+        "budget_diagnostics": false,
+        "survival_diagnostics": false,
+        "survival_profile": null,
+        "paired_policies": null,
+        "tail_full_requests": 0,
+        "min_drafts": 0,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null,
+        "decode_target_token_cap": null,
+        "extra_target_full_capture_token": null,
+        "record_graph_plan": true
+      },
+      {
+        "mode": "adaptive",
+        "model": "/data/hf_models/gemma-4-12B-it",
+        "draft_model": "/data/hf_models/dspark_gemma4_12b_block7",
+        "language_model_only": true,
+        "num_reqs": 64,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 64,
+        "gpu_util": 0.8,
+        "kv_cache_dtype": "fp8",
+        "draft_kv_cache_dtype": "bfloat16",
+        "repeat": 2,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_64.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/gemma4_short_prompts.jsonl",
+        "prompt_offset": 60,
+        "cost_diagnostics": true,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "online_calibration": false,
+        "calibration_lr": 0.05,
+        "fused_calibration": false,
+        "fit_calibration_ms": 0.0,
+        "yield_slack": 0.0,
+        "budget_diagnostics": false,
+        "survival_diagnostics": false,
+        "survival_profile": null,
+        "paired_policies": null,
+        "tail_full_requests": 0,
+        "min_drafts": 0,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null,
+        "decode_target_token_cap": null,
+        "extra_target_full_capture_token": null,
+        "record_graph_plan": true
+      },
+      {
+        "mode": "adaptive",
+        "model": "/data/hf_models/gemma-4-12B-it",
+        "draft_model": "/data/hf_models/dspark_gemma4_12b_block7",
+        "language_model_only": true,
+        "num_reqs": 128,
+        "max_tokens": 200,
+        "max_model_len": 4096,
+        "max_batched_tokens": 8192,
+        "max_seqs": 128,
+        "gpu_util": 0.8,
+        "kv_cache_dtype": "fp8",
+        "draft_kv_cache_dtype": "bfloat16",
+        "repeat": 2,
+        "out": "/data/workspace/chenpengfei/dspark_longbench/gemma4_reserved_cost1024_128.json",
+        "prompts": "/data/workspace/chenpengfei/dspark_longbench/gemma4_short_prompts.jsonl",
+        "prompt_offset": 60,
+        "cost_diagnostics": true,
+        "decode_timing": true,
+        "fit_decode_only": false,
+        "online_calibration": false,
+        "calibration_lr": 0.05,
+        "fused_calibration": false,
+        "fit_calibration_ms": 0.0,
+        "yield_slack": 0.0,
+        "budget_diagnostics": false,
+        "survival_diagnostics": false,
+        "survival_profile": null,
+        "paired_policies": null,
+        "tail_full_requests": 0,
+        "min_drafts": 0,
+        "profile_context_len": null,
+        "cost_overhead_ms": 0.0,
+        "cost_fit": null,
+        "cost_grid_contexts": null,
+        "decode_target_token_cap": null,
+        "extra_target_full_capture_token": 1024,
+        "record_graph_plan": true
+      }
+    ],
+    "metrics": {
+      "full": {
+        "train_n": 246,
+        "feature_rank": 3,
+        "train_mae_ms": 1.091013138426467,
+        "heldout_n": 246,
+        "heldout_mae_ms": 1.6862887884700357
+      },
+      "non_full": {
+        "train_n": 6,
+        "feature_rank": 3,
+        "train_mae_ms": 1.537154544081088,
+        "heldout_n": 6,
+        "heldout_mae_ms": 1.6697812796792537
+      }
+    },
+    "validation_scope": "repeat1 held out from repeat0; same workload, not independent data",
+    "full": [
+      9.843326283090493,
+      0.022738026680439914,
+      0.05221586622624778
+    ],
+    "non_full": [
+      0.0,
+      0.0642362462755791,
+      0.0
+    ],
+    "training_graph_limit": 1024
+  },
+  "excluded_runs": [
+    {
+      "telemetry": "gemma4_cost_raw_graph1024_128.telemetry.json",
+      "exit_code": 1,
+      "foreign_observed": true
+    },
+    {
+      "telemetry": "gemma4_cost_raw_graph1024_clean_128.telemetry.json",
+      "exit_code": -15,
+      "foreign_observed": true
+    },
+    {
+      "telemetry": "gemma4_cost_raw_graph1024_clean2_128.telemetry.json",
+      "exit_code": -15,
+      "foreign_observed": true
+    },
+    {
+      "telemetry": "gemma4_method_smoke_128.telemetry.json",
+      "exit_code": -15,
+      "foreign_observed": true
+    },
+    {
+      "telemetry": "gemma4_reserved_paired_128.telemetry.json",
+      "exit_code": -15,
+      "foreign_observed": true
+    },
+    {
+      "telemetry": "gemma4_reserved_method2_128.telemetry.json",
+      "exit_code": -15,
+      "foreign_observed": true
+    },
+    {
+      "telemetry": "gemma4_reserved_paired3_128.telemetry.json",
+      "exit_code": -15,
+      "foreign_observed": true
+    }
+  ],
+  "safety_note": "No competing job killed. GPU started only when idle; monitored attempts aborted our own process upon external sharing. No full-method performance claim.",
+  "reserved_gpu": 3,
+  "additional_valid_runs": {
+    "gemma4_reserved_cost1024_128.json": {
+      "steps": 90,
+      "forward_total_ms": 2813.5469694137573,
+      "draft_total_ms": 770.3490571975708,
+      "calibration_total_ms": 0.0,
+      "total_ms": 3583.896026611328,
+      "repeats": 2,
+      "foreign_observed": false
+    },
+    "gemma4_reserved_baseline_128.json": {
+      "steps": 78,
+      "forward_total_ms": 3266.7384802500405,
+      "draft_total_ms": 680.9757109483083,
+      "calibration_total_ms": 0.0,
+      "total_ms": 3947.714191198349,
+      "repeats": 3,
+      "foreign_observed": false
+    }
+  },
+  "restart_command": "uv run --no-project /data/workspace/chenpengfei/vllm/.venv/bin/python /tmp/gemma4_experiment.py; first choose new output labels to preserve interrupted logs"
+}

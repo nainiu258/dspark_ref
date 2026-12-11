@@ -1,0 +1,576 @@
+{
+  "gpu": 3,
+  "child_pid": 1247661,
+  "exit_code": 0,
+  "foreign_observed": false,
+  "samples": [
+    {
+      "timestamp": 1796055971.1939745,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055973.3472295,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055975.4990947,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055977.6904292,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055979.8521507,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055982.055344,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055984.2691936,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055986.4162116,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055988.6249325,
+      "pids": [],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055990.8876169,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055993.058219,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055995.2032745,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055997.3976576,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796055999.5677145,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056001.7190077,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056003.9223127,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056006.1270535,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056008.3196068,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056010.4885502,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056012.6616712,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056014.8553991,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056017.0126004,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056019.220192,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056021.412783,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056023.6104124,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056025.7761188,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056027.9419806,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056030.1170707,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056032.3376198,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056034.5311203,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056036.727784,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056039.0319061,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056041.2351327,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056043.428295,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056045.6349108,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056047.7984693,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056049.983919,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056052.183961,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056054.3800118,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056056.573815,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056058.739177,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056060.9424226,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056063.151984,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056065.3617103,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056067.5546775,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056069.7438774,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056071.9461412,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056074.136957,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056076.3214562,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056078.5140042,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056080.6810377,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056082.8734853,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056085.045974,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056087.2186022,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056089.4086654,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056091.5855753,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056093.7844326,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056095.960735,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056098.109286,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056100.3509572,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056102.5683959,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056104.7625718,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056106.975395,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056109.1746535,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056111.3375592,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056113.6039352,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056115.7563012,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056117.9529073,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056120.1287441,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056122.2844214,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056124.4895701,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056126.695179,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056128.868481,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056131.0594852,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056133.257216,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056135.4592986,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056137.6686423,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056139.8435454,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056142.0152607,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056144.1664824,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056146.317512,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056148.4831822,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056150.671923,
+      "pids": [
+        1247661
+      ],
+      "foreign_pids": []
+    },
+    {
+      "timestamp": 1796056152.9587624,
+      "pids": [],
+      "foreign_pids": []
+    }
+  ]
+}

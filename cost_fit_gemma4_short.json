@@ -1,0 +1,123 @@
+{
+  "train_files": [
+    "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_128.json",
+    "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_64.json"
+  ],
+  "training_run": 0,
+  "heldout_run": 1,
+  "features": [
+    "constant",
+    "actual FULL-padded tokens or actual non-FULL tokens",
+    "sum_context_tokens / 1000"
+  ],
+  "wall_overhead_ms": 0.0,
+  "algorithm": "nonnegative least squares by active subsets; fixed coefficients",
+  "configs": [
+    {
+      "mode": "adaptive",
+      "model": "/data/hf_models/gemma-4-12B-it",
+      "draft_model": "/data/hf_models/dspark_gemma4_12b_block7",
+      "language_model_only": true,
+      "num_reqs": 128,
+      "max_tokens": 200,
+      "max_model_len": 4096,
+      "max_batched_tokens": 8192,
+      "max_seqs": 128,
+      "gpu_util": 0.8,
+      "kv_cache_dtype": "fp8",
+      "draft_kv_cache_dtype": "bfloat16",
+      "repeat": 2,
+      "out": "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_128.json",
+      "prompts": "/data/workspace/chenpengfei/dspark_longbench/gemma4_short_prompts.jsonl",
+      "prompt_offset": 60,
+      "cost_diagnostics": true,
+      "decode_timing": true,
+      "fit_decode_only": false,
+      "online_calibration": false,
+      "calibration_lr": 0.05,
+      "fused_calibration": false,
+      "fit_calibration_ms": 0.0,
+      "yield_slack": 0.0,
+      "budget_diagnostics": false,
+      "survival_diagnostics": false,
+      "survival_profile": null,
+      "paired_policies": null,
+      "tail_full_requests": 0,
+      "min_drafts": 0,
+      "profile_context_len": null,
+      "cost_overhead_ms": 0.0,
+      "cost_fit": null,
+      "cost_grid_contexts": null,
+      "decode_target_token_cap": null,
+      "extra_target_full_capture_token": null,
+      "record_graph_plan": true
+    },
+    {
+      "mode": "adaptive",
+      "model": "/data/hf_models/gemma-4-12B-it",
+      "draft_model": "/data/hf_models/dspark_gemma4_12b_block7",
+      "language_model_only": true,
+      "num_reqs": 64,
+      "max_tokens": 200,
+      "max_model_len": 4096,
+      "max_batched_tokens": 8192,
+      "max_seqs": 64,
+      "gpu_util": 0.8,
+      "kv_cache_dtype": "fp8",
+      "draft_kv_cache_dtype": "bfloat16",
+      "repeat": 2,
+      "out": "/data/workspace/chenpengfei/dspark_longbench/gemma4_cost_raw_bf16draft_64.json",
+      "prompts": "/data/workspace/chenpengfei/dspark_longbench/gemma4_short_prompts.jsonl",
+      "prompt_offset": 60,
+      "cost_diagnostics": true,
+      "decode_timing": true,
+      "fit_decode_only": false,
+      "online_calibration": false,
+      "calibration_lr": 0.05,
+      "fused_calibration": false,
+      "fit_calibration_ms": 0.0,
+      "yield_slack": 0.0,
+      "budget_diagnostics": false,
+      "survival_diagnostics": false,
+      "survival_profile": null,
+      "paired_policies": null,
+      "tail_full_requests": 0,
+      "min_drafts": 0,
+      "profile_context_len": null,
+      "cost_overhead_ms": 0.0,
+      "cost_fit": null,
+      "cost_grid_contexts": null,
+      "decode_target_token_cap": null,
+      "extra_target_full_capture_token": null,
+      "record_graph_plan": true
+    }
+  ],
+  "metrics": {
+    "full": {
+      "train_n": 156,
+      "feature_rank": 3,
+      "train_mae_ms": 0.8009191312991042,
+      "heldout_n": 156,
+      "heldout_mae_ms": 1.776821871938539
+    },
+    "non_full": {
+      "train_n": 6,
+      "feature_rank": 3,
+      "train_mae_ms": 1.537154544081088,
+      "heldout_n": 6,
+      "heldout_mae_ms": 1.6697812796792537
+    }
+  },
+  "validation_scope": "repeat1 held out from repeat0; same workload, not independent data",
+  "full": [
+    10.653619005029938,
+    0.012110615720966923,
+    0.06547228330663582
+  ],
+  "non_full": [
+    0.0,
+    0.0642362462755791,
+    0.0
+  ],
+  "training_graph_limit": 512
+}
